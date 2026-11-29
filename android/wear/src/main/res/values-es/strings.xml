@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spanish. English in values/strings.xml is the source. -->
+<resources>
+    <!-- Short names under the action buttons -->
+    <string name="action_lock">Cerrar</string>
+    <string name="action_climate">Clima</string>
+    <string name="action_frunk">Frunk</string>
+    <string name="action_charge_port">Puerto</string>
+    <string name="action_trunk">Maletero</string>
+    <string name="action_windows">Ventanas</string>
+    <string name="action_lights">Luces</string>
+    <string name="action_horn">Bocina</string>
+    <string name="action_sentry">Centinela</string>
+    <string name="action_charging">Carga</string>
+    <string name="action_door">Puerta</string>
+    <string name="door_needs_fleet">Abrir la puerta necesita el modo Fleet</string>
+
+    <!-- The exact command, as shown on the confirmation -->
+    <string name="command_lock">Cerrar con llave</string>
+    <string name="command_unlock">Abrir</string>
+    <string name="command_climate_on">Encender el clima</string>
+    <string name="command_climate_off">Apagar el clima</string>
+    <string name="command_set_temp">Temperatura %1$s</string>
+    <string name="command_open_frunk">Abrir el frunk</string>
+    <string name="command_open_trunk">Abrir el maletero</string>
+    <string name="command_close_trunk">Cerrar el maletero</string>
+    <string name="command_open_charge_port">Abrir el puerto de carga</string>
+    <string name="command_close_charge_port">Cerrar el puerto de carga</string>
+    <string name="command_vent_windows">Entreabrir las ventanas</string>
+    <string name="command_close_windows">Cerrar las ventanas</string>
+    <string name="command_flash_lights">Hacer destellar las luces</string>
+    <string name="command_honk">Tocar la bocina</string>
+    <string name="command_sentry_on">Activar el modo centinela</string>
+    <string name="command_sentry_off">Desactivar el modo centinela</string>
+    <string name="command_charge_start">Iniciar la carga</string>
+    <string name="command_charge_stop">Detener la carga</string>
+    <string name="command_unlatch_door">Abrir la puerta del conductor</string>
+    <string name="command_wake">Despertar el auto</string>
+    <string name="hold_to_confirm_description">%1$s, mantén pulsado para confirmar</string>
+
+    <!-- How old the known state is -->
+    <string name="age_now">ahora</string>
+    <string name="age_minutes">hace %1$d min</string>
+    <string name="age_hours">hace %1$d h</string>
+    <string name="age_yesterday">ayer</string>
+    <string name="age_days">hace %1$d d</string>
+
+    <!-- Command progress and outcomes -->
+    <string name="progress_running">%1$s…</string>
+    <string name="progress_sending">Enviando…</string>
+    <string name="progress_waking_car">Despertando el auto…</string>
+    <string name="outcome_error">Error: %1$s</string>
+    <string name="outcome_unknown">Resultado desconocido</string>
+    <string name="outcome_no_connection">Sin conexión</string>
+    <string name="outcome_unreachable">El auto no despertó a tiempo</string>
+    <string name="outcome_sign_in_again">Vuelve a iniciar sesión</string>
+    <string name="outcome_out_of_range">Auto fuera del alcance de Bluetooth</string>
+    <string name="outcome_needs_fleet">Este comando necesita el modo Fleet</string>
+
+    <!-- Home -->
+    <string name="home_refresh">↻ Actualizar</string>
+    <string name="home_refreshing">Actualizando… se despierta el auto si está dormido</string>
+    <string name="home_unreachable_now">No se puede contactar al auto ahora</string>
+    <string name="home_updated">actualizado %1$s</string>
+    <string name="home_asleep">auto dormido · datos de %1$s</string>
+    <string name="home_usage">API: %1$.2f $ / %2$.0f $</string>
+    <string name="home_settings">Ajustes</string>
+    <string name="status_locked">CERRADO</string>
+    <string name="status_unlocked">ABIERTO</string>
+    <string name="status_charging">CARGANDO</string>
+    <string name="status_climate_on">CLIMA ENCENDIDO</string>
+    <string name="status_sentry">CENTINELA</string>
+    <string name="car_image_description">Tu auto</string>
+    <string name="climate_title">CLIMA</string>
+    <string name="climate_title_on">CLIMA · ENCENDIDO</string>
+    <string name="climate_title_off">CLIMA · APAGADO</string>
+    <string name="climate_inside">dentro</string>
+    <string name="climate_set">fijada</string>
+    <string name="climate_lower">Bajar la temperatura</string>
+    <string name="climate_raise">Subir la temperatura</string>
+    <string name="climate_turn_on">Encender</string>
+    <string name="climate_turn_off">Apagar</string>
+
+    <!-- Confirmation screen (Tile and complications) -->
+    <string name="confirm_state_age">estado de %1$s</string>
+    <string name="confirm_state_unknown">estado desconocido</string>
+    <string name="confirm_hold">Mantén pulsado para confirmar</string>
+
+    <!-- Tile -->
+    <string name="tile_open_app">Abre la app para empezar</string>
+    <string name="tile_locked">Cerrado</string>
+    <string name="tile_unlocked">Abierto</string>
+    <string name="tile_port">Puerto</string>
+    <string name="tile_fleet_suffix">%1$s · Fleet</string>
+    <string name="tile_settings_title">Comandos de la tarjeta</string>
+    <string name="tile_settings_hint">Elige hasta 4, de izquierda a derecha. La tarjeta se actualiza al momento.</string>
+    <string name="tile_settings_on_tile">En la tarjeta</string>
+    <string name="tile_settings_add">Añadir un comando</string>
+    <string name="tile_settings_full">Cuatro comandos elegidos</string>
+    <string name="tile_settings_empty">No hay comandos en la tarjeta</string>
+    <string name="tile_settings_slot">%1$d · %2$s</string>
+    <string name="tile_move_up">Subir</string>
+    <string name="tile_move_down">Bajar</string>
+    <string name="tile_remove">Quitar</string>
+
+    <!-- Complications -->
+    <string name="complication_battery_label">Batería del auto</string>
+    <string name="complication_climate_label">Clima del auto</string>
+    <string name="complication_battery_description">Batería del auto %1$s</string>
+    <string name="complication_climate_description">Clima %1$s</string>
+    <string name="complication_on">SÍ</string>
+    <string name="complication_off">NO</string>
+    <string name="complication_lock_status_label">Estado del cierre</string>
+    <string name="complication_lock_status_description">Estado del cierre, %1$s</string>
+    <string name="complication_command_lock_label">Cerrar</string>
+    <string name="complication_command_climate_label">Clima</string>
+    <string name="complication_command_sentry_label">Centinela</string>
+    <string name="complication_command_lock_description">Cerrar, %1$s</string>
+    <string name="complication_command_climate_description">Clima, %1$s</string>
+    <string name="complication_command_sentry_description">Centinela, %1$s</string>
+    <string name="complication_locked">Cerrado</string>
+    <string name="complication_unlocked">Abierto</string>
+    <string name="complication_no_data">Sin datos</string>
+    <string name="complication_asleep">Dormido</string>
+
+    <!-- Car profile -->
+    <string name="profile_model">Modelo: %1$s</string>
+    <string name="profile_paint">Color: %1$s</string>
+    <string name="profile_wheels">Ruedas: %1$s</string>
+    <string name="paint_unset">por elegir</string>
+    <string name="paint_white">blanco</string>
+    <string name="paint_black">negro</string>
+    <string name="paint_grey">gris</string>
+    <string name="paint_silver">plateado</string>
+    <string name="paint_blue">azul</string>
+    <string name="paint_red">rojo</string>
+    <string name="wheels_standard">estándar</string>
+    <string name="wheels_sport">deportivas</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_welcome">Bienvenido</string>
+    <string name="onboarding_intro">Tu reloj controla tu Tesla de cerca, por Bluetooth: sin cuenta, sin teléfono y sin computador.\n\nVas a necesitar el VIN del auto y la tarjeta llave.</string>
+    <string name="onboarding_start">Empezar</string>
+    <string name="onboarding_step_car">1 · Tu auto</string>
+    <string name="onboarding_next">Siguiente</string>
+    <string name="onboarding_step_vin">2 · El VIN</string>
+    <string name="onboarding_vin_help">Lo encuentras en la pantalla del auto (Controles → Software) o en la base del parabrisas. Va incluido en cada comando.</string>
+    <string name="onboarding_enter_vin">Escribe el VIN</string>
+    <string name="onboarding_vin_input">VIN (17 caracteres)</string>
+    <string name="onboarding_vin_invalid">VIN no válido: 17 caracteres, sin las letras I, O ni Q</string>
+    <string name="onboarding_search">Buscar el auto cerca</string>
+    <string name="onboarding_searching">Buscando tu auto…</string>
+    <string name="onboarding_allow_permissions">Permite el acceso a Bluetooth y vuelve a intentarlo</string>
+    <string name="onboarding_bluetooth_off">Enciende el Bluetooth del reloj y vuelve a intentarlo</string>
+    <plurals name="onboarding_other_teslas">
+        <item quantity="one">Veo %d Tesla, pero ninguno con este VIN: revísalo</item>
+        <item quantity="many">Veo %d Teslas, pero ninguno con este VIN: revísalo</item>
+        <item quantity="other">Veo %d Teslas, pero ninguno con este VIN: revísalo</item>
+    </plurals>
+    <string name="onboarding_no_tesla">No hay ningún Tesla cerca: acércate al auto y vuelve a intentarlo</string>
+    <string name="onboarding_location_off">(enciende también la ubicación)</string>
+    <string name="onboarding_step_key">3 · Llave Bluetooth</string>
+    <string name="onboarding_key_help">Auto encontrado ✓\nSiéntate en el auto con la tarjeta llave y toca Emparejar: te diré cuándo ponerla.</string>
+    <string name="onboarding_pair">Emparejar</string>
+    <string name="onboarding_change_vin">Cambiar el VIN</string>
+
+    <!-- BLE key pairing -->
+    <string name="pairing_sending">Enviando la solicitud al auto…</string>
+    <string name="pairing_keycard_prompt">Pon la tarjeta llave en la consola central AHORA y confirma en la pantalla del auto.\nEn la app de Tesla no aparecerá ninguna solicitud.</string>
+    <string name="pairing_done">Llave Bluetooth emparejada ✓</string>
+    <string name="pairing_request_failed">No se envió la solicitud: %1$s</string>
+    <string name="pairing_insufficient_privileges">El auto reconoce la llave, pero no le da permisos</string>
+    <string name="pairing_out_of_range">Auto fuera del alcance de Bluetooth: acércate y vuelve a intentarlo</string>
+    <string name="pairing_no_reply">El auto no responde: vuelve a intentarlo</string>
+    <string name="pairing_not_yet">La llave aún no está emparejada: vuelve a intentarlo y pon la tarjeta llave enseguida</string>
+
+    <!-- Settings -->
+    <string name="setup_title">Ajustes</string>
+    <string name="setup_tile">Comandos de la tarjeta</string>
+    <string name="setup_sign_in">Iniciar sesión en Tesla</string>
+    <string name="setup_signed_in">✓ Sesión iniciada en Tesla</string>
+    <string name="setup_pair_cloud_key">Emparejar la llave en la nube</string>
+    <string name="setup_test_fleet">Probar la Fleet API</string>
+    <string name="setup_budget">Presupuesto de API: %1$.0f $/mes</string>
+    <string name="setup_this_month">Este mes: %1$s</string>
+    <string name="setup_usage">%1$.2f $ · %2$s · %3$s · %4$s</string>
+    <plurals name="setup_usage_reads">
+        <item quantity="one">%d lectura</item>
+        <item quantity="many">%d lecturas</item>
+        <item quantity="other">%d lecturas</item>
+    </plurals>
+    <plurals name="setup_usage_commands">
+        <item quantity="one">%d comando</item>
+        <item quantity="many">%d comandos</item>
+        <item quantity="other">%d comandos</item>
+    </plurals>
+    <plurals name="setup_usage_wakes">
+        <item quantity="one">%d despertar</item>
+        <item quantity="many">%d despertares</item>
+        <item quantity="other">%d despertares</item>
+    </plurals>
+    <string name="setup_disable_fleet">Desactivar el modo Fleet</string>
+    <string name="setup_your_car">Tu auto</string>
+    <string name="setup_remove_car">Quitar el auto</string>
+    <string name="setup_remove_car_confirm">Confirmar: quitar el auto</string>
+    <string name="setup_diagnostics">Diagnóstico</string>
+    <string name="setup_bluetooth_permissions">Permisos de Bluetooth</string>
+    <string name="setup_ble_status">Estado de BLE</string>
+    <string name="setup_pair_ble_key">Emparejar la llave Bluetooth</string>
+    <string name="setup_flash_lights_ble">Hacer destellar las luces (BLE)</string>
+    <string name="setup_ble_log">Registro de BLE</string>
+    <string name="setup_about">Acerca de</string>
+    <string name="setup_continue_on_phone">Continúa en tu teléfono…</string>
+    <string name="setup_signed_in_done">Sesión iniciada</string>
+    <string name="setup_confirm_on_phone">Confirma en la app de Tesla de tu teléfono</string>
+    <string name="setup_domain_missing">Falta el dominio: vuelve a ejecutar setup.sh push-watch</string>
+    <string name="setup_fleet_disabled">Modo Fleet desactivado: se borraron las credenciales y Bluetooth sigue funcionando</string>
+    <string name="setup_tap_again_to_remove">Toca otra vez para quitar el auto y su llave</string>
+    <string name="setup_log_empty">El registro está vacío</string>
+    <string name="setup_reading_state">Leyendo el estado…</string>
+    <string name="setup_test_asleep">Auto dormido · última lectura %1$s %%</string>
+    <string name="setup_test_ok">OK · %1$s %%</string>
+    <string name="setup_test_no_data">Auto dormido, vuelve a intentarlo</string>
+    <string name="diag_searching">Buscando el auto por Bluetooth…</string>
+    <string name="diag_not_found">No se encontró el auto</string>
+    <string name="diag_permissions_missing">faltan permisos (toca Permisos de Bluetooth)</string>
+    <string name="diag_bluetooth_off">Bluetooth apagado</string>
+    <string name="diag_location_off">ubicación apagada</string>
+    <string name="diag_devices_seen">dispositivos vistos: %1$d</string>
+    <string name="diag_teslas_nearby">Teslas cerca: %1$d</string>
+    <string name="diag_lights_ok">Luces destelladas por Bluetooth</string>
+    <string name="diag_ble_locked">BLE: cerrado</string>
+    <string name="diag_ble_unlocked">BLE: abierto</string>
+    <string name="diag_status_unreadable">No se puede leer el estado de BLE</string>
+    <string name="diag_ble_error">Error de BLE: %1$s</string>
+
+    <!-- Tesla sign-in -->
+    <string name="login_cancelled">Inicio de sesión cancelado (%1$s)</string>
+    <string name="login_invalid_reply">Respuesta de inicio de sesión no válida</string>
+    <string name="login_no_code">No se recibió ningún código</string>
+    <string name="login_failed">No se pudo iniciar sesión</string>
+
+    <!-- Credentials import from setup.sh -->
+    <string name="import_done">Secretos importados</string>
+    <string name="import_failed">No se pudo importar</string>
+
+    <!-- About -->
+    <string name="about_title">Acerca de</string>
+    <string name="about_version">Versión %1$s</string>
+    <string name="about_licence">Libre y de código abierto bajo la licencia Apache 2.0</string>
+    <string name="about_disclaimer">Sin relación con Tesla, Inc. ni con Google LLC.</string>
+    <string name="about_trademarks">Tesla es una marca registrada de Tesla, Inc. Wear OS es una marca registrada de Google LLC.</string>
+</resources>
