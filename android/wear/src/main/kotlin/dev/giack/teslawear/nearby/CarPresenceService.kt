@@ -14,17 +14,18 @@ import kotlinx.coroutines.launch
  */
 class CarPresenceService : CompanionDeviceService() {
     override fun onDevicePresenceEvent(event: DevicePresenceEvent) {
-        if (Build.VERSION.SDK_INT >= 36 && event.event == DevicePresenceEvent.EVENT_BLE_APPEARED) appeared()
+        if (Build.VERSION.SDK_INT >= 36 && event.event == DevicePresenceEvent.EVENT_BLE_APPEARED) appeared(event.associationId)
     }
 
     @Deprecated("Replaced by onDevicePresenceEvent on API 36")
     override fun onDeviceAppeared(associationInfo: AssociationInfo) {
-        if (Build.VERSION.SDK_INT < 36) appeared()
+        if (Build.VERSION.SDK_INT < 36) appeared(associationInfo.id)
     }
 
-    private fun appeared() {
-        Diag.i("Nearby: car in range")
+    /** Only the current car's association counts; an older one is ignored by the controller. */
+    private fun appeared(associationId: Int) {
+        Diag.i("Nearby: device in range")
         // App scope: the send must not be cut short if the system unbinds this service meanwhile.
-        graph.appScope.launch { graph.nearby.onCarAppeared() }
+        graph.appScope.launch { graph.nearby.onCarAppeared(associationId) }
     }
 }

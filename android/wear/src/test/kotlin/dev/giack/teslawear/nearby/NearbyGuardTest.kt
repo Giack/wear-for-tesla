@@ -68,6 +68,29 @@ class NearbyGuardTest {
         assertTrue(receiver!!.contains("""android:exported="false""""))
     }
 
+    @Test fun removingTheCarForgetsTheNearbyCommandBeforeTheAddress() {
+        val app = module.resolve("src/main/kotlin/dev/giack/teslawear/TeslaApp.kt").readText()
+        val removeCar = app.substringAfter("suspend fun removeCar()").substringBefore("\n    }")
+        val forget = removeCar.indexOf("nearby.forget()")
+        assertTrue("removeCar must call nearby.forget()", forget >= 0)
+        assertTrue("nearby.forget() must run before forgetKnownCar", forget < removeCar.indexOf("forgetKnownCar"))
+        val arming = nearbyDir.resolve("NearbyArming.kt").readText()
+        val body = arming.substringAfter("    fun forget()").substringBefore("\n    }")
+        assertTrue("NearbyArming.forget must use NearbyController.forget", ".forget()" in body)
+    }
+
+    @Test fun cdmErrorsAreLoggedWithoutTheirMessage() {
+        // Companion device errors can quote the car's Bluetooth address: log the class name only.
+        val arming = nearbyDir.resolve("NearbyArming.kt").readText()
+        val raw = Regex("""Diag\.w\([^\n]*,\s*(it|e)\)""").findAll(arming).map { it.value }.toList()
+        assertEquals(emptyList<String>(), raw)
+    }
+
+    @Test fun tappingTheArmedNotificationDoesNotCancel() {
+        val arming = nearbyDir.resolve("NearbyArming.kt").readText()
+        assertTrue(!arming.contains("setContentIntent(cancelIntent())"))
+    }
+
     private fun sendLocalBody(): String {
         val source = module.resolve("src/main/kotlin/dev/giack/teslawear/ble/AndroidBleLink.kt").readText()
         val start = source.indexOf("override suspend fun sendLocal(")
@@ -87,6 +110,8 @@ class NearbyGuardTest {
         val FORBIDDEN = listOf(
             "wakeUp", "wake_up", "wakeIfNear", "CommandRouter", "FleetApi", "WakingRunner", "RefreshTrigger",
             "RKE_ACTION_WAKE_VEHICLE", "StatusRefresher", "refresher", "router", "BackgroundRefreshWorker", "cloudLink",
+            // The command was resolved when armed; it is never resolved again when the car appears.
+            "ToggleResolver",
         )
     }
 }

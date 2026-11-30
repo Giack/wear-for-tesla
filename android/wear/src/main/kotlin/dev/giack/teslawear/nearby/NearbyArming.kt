@@ -38,6 +38,7 @@ import dev.giack.teslawear.core.stateCode
 import dev.giack.teslawear.diag.Diag
 import dev.giack.teslawear.graph
 import dev.giack.teslawear.protocol.VehicleCommand
+import dev.giack.teslawear.ui.MainActivity
 import dev.giack.teslawear.ui.commandText
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -79,8 +80,13 @@ class NearbyArming(private val context: Context, private val graph: AppGraph) {
             .also { Diag.i("Nearby arm $code → $it") }
     }
 
-    /** The system saw the car. Serialized: a second report waits and then finds nothing armed. */
-    suspend fun onCarAppeared() = presence.withLock { controller(null).onCarAppeared(System.currentTimeMillis()) }
+    /**
+     * The system saw the device of [associationId]. Serialized: a second report waits and then finds
+     * nothing armed. An arm in progress holds the lock across its dialogs; a report waiting behind it is
+     * still checked against the deadline when it runs.
+     */
+    suspend fun onCarAppeared(associationId: Int) =
+        presence.withLock { controller(null).onCarAppeared(associationId, System.currentTimeMillis()) }
 
     fun onExpiryDue() = controller(null).onExpiryDue(System.currentTimeMillis())
 
@@ -89,11 +95,10 @@ class NearbyArming(private val context: Context, private val graph: AppGraph) {
         Diag.i("Nearby cancelled")
     }
 
-    /** Car removed: disarm and drop the system's consent to watch for it. */
+    /** Car removed: disarm, stop watching and drop the system's consent to watch for it. */
     fun forget() {
-        cancel()
-        val cdm = context.getSystemService(CompanionDeviceManager::class.java) ?: return
-        runCatching { cdm.myAssociations.forEach { cdm.disassociate(it.id) } }.onFailure { Diag.w("Nearby disassociate failed", it) }
+        controller(null).forget()
+        Diag.i("Nearby forgotten")
     }
 }
 
@@ -168,7 +173,7 @@ private class AndroidNearbyPlatform(
                 @Suppress("DEPRECATION")
                 cdm.startObservingDevicePresence(info.deviceMacAddress.toString())
             }
-        }.onFailure { Diag.w("Nearby watch failed", it) }.isSuccess
+        }.onFailure { Diag.w("Nearby watch failed: ${it.javaClass.simpleName}") }.isSuccess
     }
 
     override fun stopWatching() {
@@ -181,27 +186,45 @@ private class AndroidNearbyPlatform(
                 @Suppress("DEPRECATION")
                 cdm.stopObservingDevicePresence(info.deviceMacAddress.toString())
             }
-        }.onFailure { Diag.w("Nearby stop watching failed", it) }
+        }.onFailure { Diag.w("Nearby stop watching failed: ${it.javaClass.simpleName}") }
+    }
+
+    override fun isCurrentCar(associationId: Int): Boolean = association()?.id == associationId
+
+    // Errors here can quote the car's address, so only their class is logged.
+    override fun forgetCar() {
+        val cdm = cdm ?: return
+        runCatching { cdm.myAssociations.forEach { cdm.disassociate(it.id) } }
+            .onFailure { Diag.w("Nearby disassociate failed: ${it.javaClass.simpleName}") }
     }
 
     private fun label(code: String): String =
         NearbyCommands.command(code)?.let { commandText(it).resolve(context.resources) } ?: code
 
-    private fun channel() {
+    /** Armed: low importance, so it does not buzz while the user is still looking at the screen. Results: default. */
+    private fun channels() {
         notifications.createNotificationChannel(
-            NotificationChannel(CHANNEL, context.getString(R.string.nearby_channel), NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(CHANNEL_ARMED, context.getString(R.string.nearby_channel_armed), NotificationManager.IMPORTANCE_LOW),
+        )
+        notifications.createNotificationChannel(
+            NotificationChannel(CHANNEL_RESULT, context.getString(R.string.nearby_channel), NotificationManager.IMPORTANCE_DEFAULT),
         )
     }
+
+    private fun openAppIntent(): PendingIntent = PendingIntent.getActivity(
+        context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
 
     private fun cancelIntent(): PendingIntent = PendingIntent.getBroadcast(
         context, 0, Intent(context, NearbyCancelReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
     override fun showArmed(armed: Armed) {
-        channel()
+        channels()
         val label = label(armed.code)
         val remaining = (armed.deadlineMs - System.currentTimeMillis()).coerceAtLeast(0)
-        val notification = Notification.Builder(context, CHANNEL)
+        val notification = Notification.Builder(context, CHANNEL_ARMED)
             .setSmallIcon(R.drawable.ic_car)
             .setContentTitle(context.getString(R.string.nearby_armed, label))
             .setContentText(context.getString(R.string.nearby_notification, label))
@@ -210,7 +233,8 @@ private class AndroidNearbyPlatform(
             // The time left, counted down by the system; the notification goes away at the deadline.
             .setWhen(armed.deadlineMs).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
             .setTimeoutAfter(remaining)
-            .setContentIntent(cancelIntent())
+            // A tap opens the app; only the explicit action cancels, so a stray touch cannot drop the arm.
+            .setContentIntent(openAppIntent())
             .addAction(Notification.Action.Builder(null, context.getString(R.string.nearby_cancel), cancelIntent()).build())
             .build()
         notify(notification)
@@ -219,15 +243,17 @@ private class AndroidNearbyPlatform(
     override fun showResult(outcome: DispatchOutcome) {
         val (title, body) = when (outcome) {
             DispatchOutcome.Idle -> return
-            is DispatchOutcome.Expired -> context.getString(R.string.nearby_expired) to null
+            is DispatchOutcome.Expired -> NearbyCommands.command(outcome.code)
+                ?.let { context.getString(R.string.nearby_expired_command, commandText(it).resolve(context.resources)) }
+                .orEmpty().ifEmpty { context.getString(R.string.nearby_expired) } to null
             is DispatchOutcome.Sent -> when (outcome.result) {
                 SendResult.SENT -> context.getString(R.string.nearby_fired, label(outcome.code)) to null
                 SendResult.NOT_SENT -> context.getString(R.string.nearby_failed, label(outcome.code)) to null
                 SendResult.UNCERTAIN -> label(outcome.code) to context.getString(R.string.outcome_unknown)
             }
         }
-        channel()
-        val notification = Notification.Builder(context, CHANNEL)
+        channels()
+        val notification = Notification.Builder(context, CHANNEL_RESULT)
             .setSmallIcon(R.drawable.ic_car)
             .setContentTitle(title)
             .apply { body?.let(::setContentText) }
@@ -256,7 +282,8 @@ private class AndroidNearbyPlatform(
     }
 
     private companion object {
-        const val CHANNEL = "nearby_command"
+        const val CHANNEL_RESULT = "nearby_command"
+        const val CHANNEL_ARMED = "nearby_armed"
         const val NOTIFICATION_ID = 7301
         const val EXPIRY_WORK = "nearby-expiry"
         const val PROBE_MS = 3_000L
