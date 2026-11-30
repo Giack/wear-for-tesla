@@ -48,7 +48,9 @@ Project layout:
 
 ## Add a language
 
-English in `android/wear/src/main/res/values/strings.xml` is the source. Italian already lives in `values-it/strings.xml`. Another language is a new folder next to those two.
+The published guide, [Come tradurre](https://giack.github.io/wear-for-tesla/translating/) (source: [`docs/translating.md`](docs/translating.md)), walks through this with the open language issues.
+
+English in `android/wear/src/main/res/values/strings.xml` is the source. Italian lives in `values-it/strings.xml` and Spanish in `values-es/strings.xml`. Another language is a new folder next to those.
 
 1. Copy `values/strings.xml` to `values-xx/strings.xml`. `xx` is the [Android language code](https://developer.android.com/guide/topics/resources/providing-resources#AlternativeResources) (`de`, `fr`, `es`, `pt-rBR`, …).
 2. Translate every `<string>` and `<plurals>` that is **not** `translatable="false"`. Leave the `name` attributes alone. Keep every `%1$s`, `%1$d`, `%1$.1f` and the plural quantities (`one`, `other`, …) exactly as in English, or the formatted text crashes at runtime.
