@@ -266,17 +266,18 @@
     <string name="nearby_no_car">Open the app next to the car once, then try again</string>
     <string name="nearby_channel">Nearby command</string>
     <string name="nearby_notification">%1$s when the car is near.</string>
-    <string name="nearby_needs_permission">Allow notifications and the car, then try again</string>
+    <string name="nearby_needs_permission">Allow notifications and car access, then try again</string>
     <string name="nearby_first_near_car">First time: arm next to the car</string>
     <string name="nearby_now">Now</string>
     <string name="nearby_arm_description">%1$s when nearby</string>
     <string name="nearby_cancel_description">Cancel the armed command</string>
-    <string name="nearby_armed_left">Armed · %1$s · %2$d min</string>
-    <string name="nearby_armed_window">Armed for %1$d min · %2$s</string>
+    <string name="nearby_armed_left">Armed · %1$s · %2$d&#160;min</string>
+    <string name="nearby_armed_window">Armed for %1$d&#160;min · %2$s</string>
     <string name="nearby_failed_arm">Could not arm. Try again</string>
     <string name="nearby_unavailable_now">Not available now</string>
     <string name="nearby_replaces">Replaces the armed command</string>
     <string name="nearby_expired_command">Expired · %1$s</string>
     <string name="nearby_channel_armed">Nearby command armed</string>
-    <string name="nearby_range_note">Sent as soon as the car is in Bluetooth range, even before you reach it</string>
+    <string name="nearby_range_note">Sent when the car is in Bluetooth range</string>
+    <string name="nearby_hold_caption">When nearby</string>
 </resources>

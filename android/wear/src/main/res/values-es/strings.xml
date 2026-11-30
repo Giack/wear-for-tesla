@@ -262,17 +262,18 @@
     <string name="nearby_no_car">Abre la app junto al coche una vez y vuelve a intentarlo</string>
     <string name="nearby_channel">Comando cercano</string>
     <string name="nearby_notification">%1$s cuando el coche esté cerca.</string>
-    <string name="nearby_needs_permission">Permite notificaciones y coche, y reinténtalo</string>
+    <string name="nearby_needs_permission">Permite notificaciones y acceso al coche, y reinténtalo</string>
     <string name="nearby_first_near_car">La primera vez, arma junto al coche</string>
     <string name="nearby_now">Ahora</string>
     <string name="nearby_arm_description">%1$s cuando estés cerca</string>
     <string name="nearby_cancel_description">Cancela el comando armado</string>
-    <string name="nearby_armed_left">Armado · %1$s · %2$d min</string>
-    <string name="nearby_armed_window">Armado %1$d min · %2$s</string>
+    <string name="nearby_armed_left">Armado · %1$s · %2$d&#160;min</string>
+    <string name="nearby_armed_window">Armado %1$d&#160;min · %2$s</string>
     <string name="nearby_failed_arm">No se pudo armar. Vuelve a intentarlo</string>
     <string name="nearby_unavailable_now">No disponible ahora</string>
     <string name="nearby_replaces">Sustituye el comando armado</string>
     <string name="nearby_expired_command">Caducado · %1$s</string>
     <string name="nearby_channel_armed">Comando cercano armado</string>
-    <string name="nearby_range_note">Se envía en cuanto el coche está al alcance de Bluetooth, aunque aún no hayas llegado</string>
+    <string name="nearby_range_note">Se envía cuando el coche está al alcance de Bluetooth</string>
+    <string name="nearby_hold_caption">Al acercarte</string>
 </resources>

@@ -77,6 +77,8 @@ class NearbyGuardTest {
         val arming = nearbyDir.resolve("NearbyArming.kt").readText()
         val body = arming.substringAfter("    fun forget()").substringBefore("\n    }")
         assertTrue("NearbyArming.forget must use NearbyController.forget", ".forget()" in body)
+        val forgetCar = arming.substringAfter("override fun forgetCar()").substringBefore("\n    }")
+        assertTrue("forgetCar must disassociate every association", "disassociate(" in forgetCar && "myAssociations" in forgetCar)
     }
 
     @Test fun cdmErrorsAreLoggedWithoutTheirMessage() {

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -252,12 +253,19 @@ private fun NearbySection(vm: HomeViewModel, s: Snapshot?, now: Long) {
                 val resolved = ToggleResolver.resolve(a, s, now).command
                 if (!resolved.isNearbySafe()) return@forEach
                 val description = stringResource(R.string.nearby_arm_description, commandText(resolved).string())
-                FilledTonalIconButton(
-                    onClick = { context.startActivity(ConfirmActivity.intent(context, a, arm = true)) },
-                    modifier = Modifier.size(48.dp).semantics { this.contentDescription = description },
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = TeslaColors.Chip),
-                ) {
-                    Image(painterResource(iconFor(a, s)), contentDescription = null, modifier = Modifier.size(22.dp))
+                // The same stopwatch badge as the arm hold on the confirmation screen.
+                Box {
+                    FilledTonalIconButton(
+                        onClick = { context.startActivity(ConfirmActivity.intent(context, a, arm = true)) },
+                        modifier = Modifier.size(48.dp).semantics { this.contentDescription = description },
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = TeslaColors.Chip),
+                    ) {
+                        Image(painterResource(iconFor(a, s)), contentDescription = null, modifier = Modifier.size(22.dp))
+                    }
+                    Image(
+                        painterResource(R.drawable.ic_timer), contentDescription = null,
+                        modifier = Modifier.align(Alignment.TopEnd).size(16.dp).background(TeslaColors.Accent, CircleShape).padding(2.dp),
+                    )
                 }
             }
         }
