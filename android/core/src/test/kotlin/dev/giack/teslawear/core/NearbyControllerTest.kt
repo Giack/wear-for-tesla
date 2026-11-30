@@ -1,0 +1,229 @@
+package dev.giack.teslawear.core
+
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NearbyControllerTest {
+    private val t0 = 5_000_000L
+    private val window = NearbyArm.DEFAULT_WINDOW_MS
+
+    /** Records every platform call in order, so tests can check what happened and when. */
+    private class FakePlatform(
+        var supported: Boolean = true,
+        var knownCar: Boolean = true,
+        var notifications: Boolean = true,
+        var near: Boolean = false,
+        var association: Association = Association.ASSOCIATED,
+        var watchStarts: Boolean = true,
+    ) : NearbyPlatform {
+        val calls = mutableListOf<String>()
+        var probes = 0
+        override fun supported() = supported
+        override fun knownCar() = knownCar
+        override suspend fun notificationsAllowed(): Boolean { calls += "notifications"; return notifications }
+        override suspend fun carInRange(): Boolean { probes++; calls += "probe"; return near }
+        override suspend fun ensureAssociated(): Association { calls += "associate"; return association }
+        override fun startWatching(): Boolean { calls += "watch"; return watchStarts }
+        override fun stopWatching() { calls += "stop" }
+        override fun showArmed(armed: Armed) { calls += "armed:${armed.code}" }
+        override fun showResult(outcome: DispatchOutcome) { calls += "result:$outcome" }
+        override fun clearArmed() { calls += "clear" }
+        override fun scheduleExpiry(armed: Armed) { calls += "expiry:${armed.deadlineMs}" }
+        override fun cancelExpiry() { calls += "cancelExpiry" }
+    }
+
+    private class Sender(var result: SendResult = SendResult.SENT) {
+        val sent = mutableListOf<String>()
+        var log: MutableList<String>? = null
+        suspend fun send(code: String): SendResult { sent += code; log?.add("send:$code"); return result }
+    }
+
+    private fun controller(platform: FakePlatform, sender: Sender = Sender(), store: NearbyStore = MemoryNearbyStore()) =
+        NearbyController(NearbyArm(store), NearbyDispatch(sender::send), platform).also { sender.log = platform.calls }
+
+    @Test fun armingFarAwayWatchesForTheCarAndSchedulesExpiry() = runTest {
+        val p = FakePlatform()
+        val s = Sender()
+        val c = controller(p, s)
+        assertEquals(ArmResult.Armed(Armed("frunk", t0 + window)), c.arm("frunk", t0))
+        assertEquals(listOf("notifications", "probe", "associate", "watch", "armed:frunk", "expiry:${t0 + window}"), p.calls)
+        assertEquals(emptyList<String>(), s.sent)
+        assertEquals("frunk", c.armed?.code)
+    }
+
+    @Test fun armingNextToTheCarFiresAtOnceWithoutWatching() = runTest {
+        val p = FakePlatform(near = true)
+        val s = Sender()
+        val c = controller(p, s)
+        val result = c.arm("lock", t0)
+        assertEquals(ArmResult.Fired(DispatchOutcome.Sent("lock", SendResult.SENT)), result)
+        assertEquals(listOf("lock"), s.sent)
+        assertTrue("watch" !in p.calls)
+        assertNull(c.armed)
+    }
+
+    @Test fun nextToTheCarItFiresEvenIfTheAssociationIsRefused() = runTest {
+        val p = FakePlatform(near = true, association = Association.REFUSED)
+        val s = Sender()
+        assertEquals(ArmResult.Fired(DispatchOutcome.Sent("frunk", SendResult.SENT)), controller(p, s).arm("frunk", t0))
+        assertEquals(listOf("frunk"), s.sent)
+    }
+
+    @Test fun oneProbeOnlyEvenWhenItFindsNothing() = runTest {
+        val p = FakePlatform(near = false)
+        controller(p).arm("trunk", t0)
+        assertEquals(1, p.probes)
+    }
+
+    @Test fun unsupportedWatchesDoNotArm() = runTest {
+        val p = FakePlatform(supported = false)
+        val c = controller(p)
+        assertEquals(ArmResult.Unavailable, c.arm("frunk", t0))
+        assertEquals(emptyList<String>(), p.calls)
+        assertNull(c.armed)
+    }
+
+    @Test fun withoutAKnownCarNothingIsScannedOrAssociated() = runTest {
+        val p = FakePlatform(knownCar = false)
+        val c = controller(p)
+        assertEquals(ArmResult.NoCar, c.arm("frunk", t0))
+        assertEquals(emptyList<String>(), p.calls)
+        assertNull(c.armed)
+    }
+
+    @Test fun withoutNotificationsItDoesNotArm() = runTest {
+        val p = FakePlatform(notifications = false)
+        val c = controller(p)
+        assertEquals(ArmResult.NeedsPermission, c.arm("frunk", t0))
+        assertEquals(listOf("notifications"), p.calls)
+        assertNull(c.armed)
+    }
+
+    @Test fun aRefusedAssociationDoesNotArm() = runTest {
+        val p = FakePlatform(association = Association.REFUSED)
+        val c = controller(p)
+        assertEquals(ArmResult.NeedsPermission, c.arm("frunk", t0))
+        assertNull(c.armed)
+        assertTrue("watch" !in p.calls)
+    }
+
+    @Test fun anAssociationThatCannotFindTheCarDoesNotArm() = runTest {
+        val p = FakePlatform(association = Association.NOT_FOUND)
+        val c = controller(p)
+        assertEquals(ArmResult.NoCar, c.arm("frunk", t0))
+        assertNull(c.armed)
+    }
+
+    @Test fun ifWatchingCannotStartTheArmIsUndone() = runTest {
+        val p = FakePlatform(watchStarts = false)
+        val c = controller(p)
+        assertEquals(ArmResult.Unavailable, c.arm("frunk", t0))
+        assertNull(c.armed)
+    }
+
+    @Test fun unsafeCommandsAreRefusedBeforeAnyPlatformCall() = runTest {
+        val p = FakePlatform()
+        listOf("unlock", "climate", "horn", "door", "wake").forEach {
+            assertEquals(ArmResult.Refused, controller(p).arm(it, t0))
+        }
+        assertEquals(emptyList<String>(), p.calls)
+    }
+
+    @Test fun theCarAppearingSendsOnceThenStopsWatching() = runTest {
+        val p = FakePlatform()
+        val s = Sender()
+        val c = controller(p, s)
+        c.arm("frunk", t0)
+        p.calls.clear()
+        c.onCarAppeared(t0 + 1_000)
+        c.onCarAppeared(t0 + 2_000)
+        assertEquals(listOf("frunk"), s.sent)
+        // Watching stops only after the send, so the system keeps the process up while it runs.
+        assertEquals(
+            listOf("send:frunk", "result:${DispatchOutcome.Sent("frunk", SendResult.SENT)}", "stop", "cancelExpiry", "stop"),
+            p.calls,
+        )
+    }
+
+    @Test fun theCarAppearingAfterTheDeadlineSendsNothing() = runTest {
+        val p = FakePlatform()
+        val s = Sender()
+        val c = controller(p, s)
+        c.arm("lock", t0)
+        p.calls.clear()
+        c.onCarAppeared(t0 + window + 1)
+        assertEquals(emptyList<String>(), s.sent)
+        assertEquals(listOf("result:${DispatchOutcome.Expired("lock")}", "stop", "cancelExpiry"), p.calls)
+    }
+
+    @Test fun aFailedSendIsReportedAndNotRetried() = runTest {
+        val p = FakePlatform()
+        val s = Sender(SendResult.NOT_SENT)
+        val c = controller(p, s)
+        c.arm("trunk", t0)
+        c.onCarAppeared(t0 + 1)
+        c.onCarAppeared(t0 + 2)
+        assertEquals(listOf("trunk"), s.sent)
+        assertTrue("result:${DispatchOutcome.Sent("trunk", SendResult.NOT_SENT)}" in p.calls)
+    }
+
+    @Test fun theExpiryJobDisarmsAndStopsWatching() = runTest {
+        val p = FakePlatform()
+        val c = controller(p)
+        c.arm("frunk", t0)
+        p.calls.clear()
+        c.onExpiryDue(t0 + window + 1)
+        assertNull(c.armed)
+        assertEquals(listOf("stop", "result:${DispatchOutcome.Expired("frunk")}"), p.calls)
+    }
+
+    @Test fun anEarlyExpiryJobLeavesTheArmAlone() = runTest {
+        val p = FakePlatform()
+        val c = controller(p)
+        c.arm("frunk", t0)
+        p.calls.clear()
+        c.onExpiryDue(t0 + window)
+        assertEquals("frunk", c.armed?.code)
+        assertEquals(emptyList<String>(), p.calls)
+    }
+
+    @Test fun cancelDisarmsAndStopsEverything() = runTest {
+        val p = FakePlatform()
+        val s = Sender()
+        val c = controller(p, s)
+        c.arm("frunk", t0)
+        p.calls.clear()
+        c.cancel()
+        assertNull(c.armed)
+        assertEquals(listOf("stop", "cancelExpiry", "clear"), p.calls)
+        c.onCarAppeared(t0 + 1)
+        assertEquals(emptyList<String>(), s.sent)
+    }
+
+    @Test fun aSecondArmReplacesTheFirst() = runTest {
+        val p = FakePlatform()
+        val s = Sender()
+        val c = controller(p, s)
+        c.arm("frunk", t0)
+        c.arm("lock", t0 + 1)
+        c.onCarAppeared(t0 + 2)
+        assertEquals(listOf("lock"), s.sent)
+    }
+
+    @Test fun firingNextToTheCarClearsAnEarlierArm() = runTest {
+        val p = FakePlatform()
+        val s = Sender()
+        val c = controller(p, s)
+        c.arm("frunk", t0)
+        p.near = true
+        p.calls.clear()
+        c.arm("lock", t0 + 1)
+        assertTrue("stop" in p.calls && "cancelExpiry" in p.calls)
+        assertEquals(listOf("lock"), s.sent)
+        c.onCarAppeared(t0 + 2)
+        assertEquals(listOf("lock"), s.sent)
+    }
+}

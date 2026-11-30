@@ -1,7 +1,9 @@
 package dev.giack.teslawear.core
 
 import dev.giack.teslawear.core.fleet.VehicleApi
+import dev.giack.teslawear.protocol.CommandResult
 import dev.giack.teslawear.protocol.CommandRunner
+import dev.giack.teslawear.protocol.VehicleCommand
 
 /** Direct Bluetooth path to the car. */
 interface BleLink {
@@ -15,6 +17,13 @@ interface BleLink {
     suspend fun wakeIfNear(): Boolean = false
 
     val commands: CommandRunner
+
+    /**
+     * Sends a VCSEC command straight over Bluetooth for the nearby command: no wake, no cloud.
+     * Links that cannot do this fail, so a fake never pretends a command was sent.
+     */
+    suspend fun sendLocal(cmd: VehicleCommand): CommandResult = CommandResult.Failed("local send not supported")
+
     /** Status readable without waking the car; null if nothing could be read. */
     suspend fun readStatus(): Snapshot?
     /**
@@ -27,6 +36,13 @@ interface BleLink {
 /** Fleet API path to the car. */
 interface CloudLink {
     val commands: CommandRunner
+
+    /**
+     * Sends a VCSEC command straight over Bluetooth for the nearby command: no wake, no cloud.
+     * Links that cannot do this fail, so a fake never pretends a command was sent.
+     */
+    suspend fun sendLocal(cmd: VehicleCommand): CommandResult = CommandResult.Failed("local send not supported")
+
     val api: VehicleApi
     val vin: String
 }

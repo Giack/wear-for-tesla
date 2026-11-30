@@ -63,25 +63,28 @@ class NearbyArm(private val store: NearbyStore) {
     /** Arms [code] until [nowMs] + [windowMs], replacing any armed command. False if [code] is not allowed. */
     fun arm(code: String, nowMs: Long, windowMs: Long = DEFAULT_WINDOW_MS): Boolean {
         if (NearbyCommands.command(code) == null) return false
-        store.save(Armed(code, nowMs + windowMs))
+        synchronized(store) { store.save(Armed(code, nowMs + windowMs)) }
         return true
     }
 
-    fun cancel() = store.save(null)
+    fun cancel() = synchronized(store) { store.save(null) }
 
-    /** The car was seen. Clears the arm before returning, so the caller sends at most once. */
-    fun onDetected(nowMs: Long): Detection {
+    /**
+     * The car was seen. Clears the arm before returning, so the caller sends at most once even if the
+     * system reports the car twice or the process dies during the send.
+     */
+    fun onDetected(nowMs: Long): Detection = synchronized(store) {
         val current = store.load() ?: return Detection.Idle
         store.save(null)
-        return if (nowMs > current.deadlineMs) Detection.Expired(current.code) else Detection.Fire(current.code)
+        if (nowMs > current.deadlineMs) Detection.Expired(current.code) else Detection.Fire(current.code)
     }
 
-    /** Clears an arm whose window has closed; true if it did. */
-    fun expireIfDue(nowMs: Long): Boolean {
-        val current = store.load() ?: return false
-        if (nowMs <= current.deadlineMs) return false
+    /** Clears an arm whose window has closed and returns it; null if nothing was due. */
+    fun expireIfDue(nowMs: Long): Armed? = synchronized(store) {
+        val current = store.load() ?: return null
+        if (nowMs <= current.deadlineMs) return null
         store.save(null)
-        return true
+        current
     }
 
     companion object {
@@ -123,5 +126,106 @@ class NearbyDispatch(private val send: suspend (code: String) -> SendResult) {
     } catch (_: Exception) {
         // It may have reached the car before failing: report it as uncertain, never retry.
         SendResult.UNCERTAIN
+    }
+}
+
+/** How the one-time consent to watch for the car went. */
+enum class Association { ASSOCIATED, REFUSED, NOT_FOUND }
+
+/** The watch side of the nearby command: consent, presence watching, notifications, expiry job. */
+interface NearbyPlatform {
+    /** The watch can have the system watch for a device (companion device setup). */
+    fun supported(): Boolean
+    /** A car address was saved by an earlier Bluetooth contact; nothing is scanned to find one. */
+    fun knownCar(): Boolean
+    /** Asks for the notification permission if needed; true once granted. */
+    suspend fun notificationsAllowed(): Boolean
+    /** The one foreground probe at arming time. */
+    suspend fun carInRange(): Boolean
+    /** Makes sure the system may watch for the known car, asking the user once. */
+    suspend fun ensureAssociated(): Association
+    fun startWatching(): Boolean
+    fun stopWatching()
+    fun showArmed(armed: Armed)
+    fun showResult(outcome: DispatchOutcome)
+    fun clearArmed()
+    fun scheduleExpiry(armed: Armed)
+    fun cancelExpiry()
+}
+
+sealed interface ArmResult {
+    data class Armed(val armed: dev.giack.teslawear.core.Armed) : ArmResult
+    /** The car was already in range: the command went out at once. */
+    data class Fired(val outcome: DispatchOutcome) : ArmResult
+    /** Not on the allow-list. */
+    data object Refused : ArmResult
+    /** This watch cannot watch for the car. */
+    data object Unavailable : ArmResult
+    /** No car address saved yet, or the system could not find the car to associate it. */
+    data object NoCar : ArmResult
+    /** Notifications or the association were refused. */
+    data object NeedsPermission : ArmResult
+}
+
+/** Arms, fires, expires and cancels the nearby command; every step is one of [platform]'s. */
+class NearbyController(
+    private val arm: NearbyArm,
+    private val dispatch: NearbyDispatch,
+    private val platform: NearbyPlatform,
+) {
+    val armed: Armed? get() = arm.armed
+
+    suspend fun arm(code: String, nowMs: Long): ArmResult {
+        if (NearbyCommands.command(code) == null) return ArmResult.Refused
+        if (!platform.supported()) return ArmResult.Unavailable
+        if (!platform.knownCar()) return ArmResult.NoCar
+        if (!platform.notificationsAllowed()) return ArmResult.NeedsPermission
+        val near = platform.carInRange()
+        // Next to the car the system chooser can find it, so this is also when the consent is easiest.
+        val association = platform.ensureAssociated()
+        if (near) {
+            platform.stopWatching()
+            platform.cancelExpiry()
+            arm.arm(code, nowMs)
+            val outcome = dispatch.onDetected(arm, nowMs)
+            platform.showResult(outcome)
+            return ArmResult.Fired(outcome)
+        }
+        when (association) {
+            Association.REFUSED -> return ArmResult.NeedsPermission
+            Association.NOT_FOUND -> return ArmResult.NoCar
+            Association.ASSOCIATED -> Unit
+        }
+        arm.arm(code, nowMs)
+        val armed = arm.armed ?: return ArmResult.Refused
+        if (!platform.startWatching()) {
+            arm.cancel()
+            return ArmResult.Unavailable
+        }
+        platform.showArmed(armed)
+        platform.scheduleExpiry(armed)
+        return ArmResult.Armed(armed)
+    }
+
+    /** The system saw the car. Watching stops after the send, so the process stays up while it runs. */
+    suspend fun onCarAppeared(nowMs: Long) {
+        val outcome = dispatch.onDetected(arm, nowMs)
+        if (outcome != DispatchOutcome.Idle) platform.showResult(outcome)
+        platform.stopWatching()
+        if (outcome != DispatchOutcome.Idle) platform.cancelExpiry()
+    }
+
+    /** The expiry job ran. A job that runs early (or for an arm since replaced) does nothing. */
+    fun onExpiryDue(nowMs: Long) {
+        val expired = arm.expireIfDue(nowMs) ?: return
+        platform.stopWatching()
+        platform.showResult(DispatchOutcome.Expired(expired.code))
+    }
+
+    fun cancel() {
+        arm.cancel()
+        platform.stopWatching()
+        platform.cancelExpiry()
+        platform.clearArmed()
     }
 }

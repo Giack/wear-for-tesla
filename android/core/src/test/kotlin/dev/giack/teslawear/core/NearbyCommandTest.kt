@@ -1,5 +1,6 @@
 package dev.giack.teslawear.core
 
+import dev.giack.teslawear.protocol.CommandResult
 import dev.giack.teslawear.protocol.Domain
 import dev.giack.teslawear.protocol.VehicleCommand
 import kotlinx.coroutines.test.runTest
@@ -86,9 +87,9 @@ class NearbyCommandTest {
     @Test fun expireIfDueOnlyClearsAPastDeadline() {
         val arm = NearbyArm(MemoryNearbyStore())
         arm.arm("frunk", t0)
-        assertFalse(arm.expireIfDue(t0 + window))
+        assertNull(arm.expireIfDue(t0 + window))
         assertEquals("frunk", arm.armed?.code)
-        assertTrue(arm.expireIfDue(t0 + window + 1))
+        assertEquals(Armed("frunk", t0 + window), arm.expireIfDue(t0 + window + 1))
         assertNull(arm.armed)
     }
 
@@ -123,6 +124,10 @@ class NearbyCommandTest {
             assertEquals(cmd, NearbyCommands.command(cmd.stateCode()!!))
         }
         assertEquals(setOf("frunk", "trunk", "trunk-off", "lock"), NearbyCommands.CODES)
+    }
+
+    @Test fun aBleLinkWithoutALocalSendFails() = runTest {
+        assertEquals(CommandResult.Failed("local send not supported"), FakeBle().sendLocal(VehicleCommand.OpenFrunk))
     }
 
     @Test fun dispatchDisarmsBeforeSendingAndSendsOnce() = runTest {
