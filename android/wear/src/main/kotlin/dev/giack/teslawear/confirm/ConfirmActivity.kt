@@ -11,6 +11,16 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.AppScaffold
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.compose.runtime.Composable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -83,6 +93,9 @@ class ConfirmViewModel(app: Application, action: QuickAction) : AndroidViewModel
     fun confirm() { viewModelScope.launch { controller.confirm() } }
 
     fun armNearby() { viewModelScope.launch { controller.armNearby() } }
+
+    /** The command already armed, if any: a new arm replaces it. */
+    val armed get() = graph.nearby.store.state
 }
 
 /** Full-screen hold-to-confirm confirmation opened from the Tile and complications. */
@@ -128,56 +141,103 @@ class ConfirmActivity : ComponentActivity() {
                         else -> Unit
                     }
                 }
-                Column(
-                    Modifier.fillMaxSize().padding(16.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    val label = ui.label?.string().orEmpty()
-                    Text(label, fontSize = 20.sp, fontWeight = FontWeight.Light, textAlign = TextAlign.Center)
-                    Text(ui.age?.string().orEmpty(), fontSize = 11.sp, color = TeslaColors.Muted, textAlign = TextAlign.Center)
-                    when (ui.phase) {
-                        Phase.DONE -> Image(
-                            painterResource(R.drawable.ic_check), null,
-                            modifier = Modifier.padding(top = 12.dp).size(64.dp), colorFilter = ColorFilter.tint(TeslaColors.Green),
-                        )
-                        else -> Row(
-                            Modifier.padding(top = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            val enabled = ui.phase == Phase.READY || ui.phase == Phase.ERROR
-                            if (!armMode) {
-                                HoldToConfirmButton(
-                                    icon = iconFor(action), label = label, active = false, size = if (ui.nearby) 64.dp else 72.dp,
-                                    enabled = enabled, onConfirmed = vm::confirm,
-                                )
-                            }
-                            // Same 600 ms hold; arms the command shown above for when the car is near.
-                            if (ui.nearby) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    HoldToConfirmButton(
-                                        icon = iconFor(action), label = stringResource(R.string.nearby_arm), active = false,
-                                        size = if (armMode) 72.dp else 44.dp, enabled = enabled, onConfirmed = vm::armNearby,
+                val armed by vm.armed.collectAsState()
+                val state = rememberTransformingLazyColumnState()
+                val label = ui.label?.string().orEmpty()
+                val canHold = ui.phase == Phase.READY || ui.phase == Phase.ERROR
+                // With two holds the captions already say which is which: no shared hint.
+                val hint = when {
+                    ui.phase != Phase.READY -> null
+                    armMode && !ui.nearby -> stringResource(R.string.nearby_unavailable_now)
+                    armMode -> stringResource(R.string.nearby_hold)
+                    ui.nearby -> null
+                    else -> stringResource(R.string.confirm_hold)
+                }
+                val shown = ui.message?.string() ?: hint
+                // Scrolls, so long messages in any language never sit under the round bezel.
+                AppScaffold {
+                    ScreenScaffold(scrollState = state) { padding ->
+                        TransformingLazyColumn(state = state, contentPadding = padding, horizontalAlignment = Alignment.CenterHorizontally) {
+                            item { Text(label, fontSize = 20.sp, fontWeight = FontWeight.Light, textAlign = TextAlign.Center, maxLines = 3) }
+                            item { Text(ui.age?.string().orEmpty(), fontSize = 11.sp, color = TeslaColors.Muted, textAlign = TextAlign.Center) }
+                            item {
+                                when (ui.phase) {
+                                    Phase.DONE -> Image(
+                                        painterResource(R.drawable.ic_check), null,
+                                        modifier = Modifier.padding(top = 12.dp).size(64.dp), colorFilter = ColorFilter.tint(TeslaColors.Green),
                                     )
-                                    if (!armMode) Text(stringResource(R.string.nearby_arm), fontSize = 10.sp, color = TeslaColors.Muted)
+                                    // Nothing to hold until the command is resolved, so the layout never shifts under a finger.
+                                    Phase.RESOLVING -> Spacer(Modifier.height(96.dp))
+                                    else -> Row(
+                                        Modifier.padding(top = 12.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                        verticalAlignment = Alignment.Top,
+                                    ) {
+                                        if (!armMode) {
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                HoldToConfirmButton(
+                                                    icon = iconFor(action), label = label, active = false, size = if (ui.nearby) 64.dp else 72.dp,
+                                                    enabled = canHold, onConfirmed = vm::confirm,
+                                                )
+                                                if (ui.nearby) Caption(stringResource(R.string.nearby_now))
+                                            }
+                                        }
+                                        // Same 600 ms hold, marked with a stopwatch: arms the command shown above for when the car is near.
+                                        if (ui.nearby) {
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Box {
+                                                    HoldToConfirmButton(
+                                                        icon = iconFor(action), label = stringResource(R.string.nearby_arm_description, label), active = false,
+                                                        size = if (armMode) 72.dp else 52.dp, enabled = canHold, onConfirmed = vm::armNearby,
+                                                    )
+                                                    Image(
+                                                        painterResource(R.drawable.ic_timer), null,
+                                                        modifier = Modifier.align(Alignment.TopEnd).size(20.dp)
+                                                            .background(TeslaColors.Accent, CircleShape).padding(3.dp),
+                                                    )
+                                                }
+                                                Caption(stringResource(R.string.nearby_arm))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            shown?.let {
+                                item {
+                                    Text(
+                                        it, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 3,
+                                        modifier = Modifier.padding(top = 8.dp, start = 12.dp, end = 12.dp),
+                                        color = if (ui.phase == Phase.ERROR || ui.phase == Phase.UNCERTAIN) TeslaColors.Red else TeslaColors.Muted,
+                                    )
+                                }
+                            }
+                            if (ui.nearby && canHold) {
+                                // It fires on radio range, not on arrival: say so where the arm is made.
+                                item {
+                                    Text(
+                                        stringResource(R.string.nearby_range_note), fontSize = 11.sp, color = TeslaColors.Muted,
+                                        textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, start = 12.dp, end = 12.dp),
+                                    )
+                                }
+                                if (armed != null) {
+                                    item {
+                                        Text(
+                                            stringResource(R.string.nearby_replaces), fontSize = 11.sp, color = TeslaColors.Amber,
+                                            textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
-                    }
-                    val hold = if (armMode) R.string.nearby_hold else R.string.confirm_hold
-                    val message = ui.message?.string()
-                        ?: if (ui.phase == Phase.READY && (!armMode || ui.nearby)) stringResource(hold) else null
-                    message?.let {
-                        Text(
-                            it, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp),
-                            color = if (ui.phase == Phase.ERROR || ui.phase == Phase.UNCERTAIN) TeslaColors.Red else TeslaColors.Muted,
-                        )
                     }
                 }
             }
         }
     }
+
+    @Composable
+    private fun Caption(text: String) =
+        Text(text, fontSize = 11.sp, color = TeslaColors.Muted, maxLines = 1, modifier = Modifier.padding(top = 3.dp))
 
     companion object {
         const val EXTRA_ACTION = "action"

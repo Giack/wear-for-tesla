@@ -84,17 +84,18 @@ class ConfirmController(
         val label = commandText(cmd)
         val result = arm(cmd)
         val (phase, message) = when (result) {
-            is ArmResult.Armed -> Phase.DONE to text(R.string.nearby_armed, label)
+            is ArmResult.Armed -> Phase.DONE to text(R.string.nearby_armed_window, result.armed.minutesLeft(nowMs()), label)
             is ArmResult.Fired -> when ((result.outcome as? DispatchOutcome.Sent)?.result) {
                 SendResult.SENT -> Phase.DONE to text(R.string.nearby_fired, label)
                 SendResult.NOT_SENT -> Phase.ERROR to text(R.string.nearby_failed, label)
                 SendResult.UNCERTAIN -> Phase.UNCERTAIN to text(R.string.outcome_unknown)
-                null -> Phase.ERROR to text(R.string.nearby_expired)
+                null -> Phase.ERROR to text(R.string.nearby_failed_arm)
             }
             ArmResult.NoCar -> Phase.ERROR to text(R.string.nearby_no_car)
             ArmResult.FirstTimeNearCar -> Phase.ERROR to text(R.string.nearby_first_near_car)
             ArmResult.NeedsPermission -> Phase.ERROR to text(R.string.nearby_needs_permission)
-            ArmResult.Unavailable, ArmResult.Refused -> Phase.ERROR to text(R.string.nearby_unavailable)
+            ArmResult.Unavailable -> Phase.ERROR to text(R.string.nearby_unavailable)
+            ArmResult.Refused -> Phase.ERROR to text(R.string.nearby_failed_arm)
         }
         _ui.value = _ui.value.copy(phase = phase, message = message)
         // A send next to the car updated the stored state: redraw Tile and complications.

@@ -165,7 +165,8 @@ class ConfirmControllerTest {
         assertEquals(listOf<VehicleCommand>(VehicleCommand.CloseTrunk), rec.armed)
         assertEquals(emptyList<VehicleCommand>(), rec.sent)
         assertEquals(Phase.DONE, c.ui.value.phase)
-        assertEquals(text(R.string.nearby_armed, text(R.string.command_close_trunk)), c.ui.value.message)
+        // The confirmation states the window, not only that it is armed.
+        assertEquals(text(R.string.nearby_armed_window, 10, text(R.string.command_close_trunk)), c.ui.value.message)
     }
 
     @Test fun armingTwiceArmsOnce() = runTest {
@@ -206,6 +207,7 @@ class ConfirmControllerTest {
             ArmResult.FirstTimeNearCar to R.string.nearby_first_near_car,
             ArmResult.Unavailable to R.string.nearby_unavailable,
             ArmResult.NeedsPermission to R.string.nearby_needs_permission,
+            ArmResult.Refused to R.string.nearby_failed_arm,
         ).forEach { (result, message) ->
             val c = controller(QuickAction.FRUNK, null, nearby = result)
             c.resolve(); c.armNearby()

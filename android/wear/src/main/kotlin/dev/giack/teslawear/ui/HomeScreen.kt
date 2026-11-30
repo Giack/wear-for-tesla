@@ -2,6 +2,14 @@ package dev.giack.teslawear.ui
 
 import android.app.Application
 import androidx.compose.foundation.background
+import kotlinx.coroutines.delay
+import dev.giack.teslawear.core.Snapshot
+import androidx.wear.compose.material3.IconButtonDefaults
+import androidx.wear.compose.material3.FilledTonalIconButton
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.produceState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -204,42 +212,59 @@ private fun ActionGrid(
 
 /**
  * "When nearby": opens the confirmation in arm mode for frunk, trunk and lock (when it would lock), and
- * shows the armed command with a one-tap cancel.
+ * shows the armed command with the minutes left and a one-tap cancel.
  */
 @Composable
-private fun NearbySection(vm: HomeViewModel, s: dev.giack.teslawear.core.Snapshot?, now: Long) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+private fun NearbySection(vm: HomeViewModel, s: Snapshot?, now: Long) {
+    val context = LocalContext.current
     val armed by vm.nearbyArmed.collectAsState()
+    // A clock that ticks only while something is armed and this screen is shown: the chip counts down
+    // and goes away at the deadline. Nothing runs in the background for it.
+    val clock by produceState(System.currentTimeMillis(), armed) {
+        while (true) {
+            value = System.currentTimeMillis()
+            val deadline = armed?.deadlineMs ?: break
+            if (value > deadline) break
+            delay(minOf(TICK_MS, deadline - value + 1))
+        }
+    }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 8.dp)) {
-        val current = armed?.takeIf { now <= it.deadlineMs }
+        val current = armed?.takeIf { clock <= it.deadlineMs }
         val command = current?.let { NearbyCommands.command(it.code) }
-        if (command != null) {
+        if (current != null && command != null) {
             Text(
-                stringResource(R.string.nearby_armed, commandText(command).string()), fontSize = 11.sp,
-                color = TeslaColors.Accent, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.fillMaxWidth(0.8f),
+                stringResource(R.string.nearby_armed_left, commandText(command).string(), current.minutesLeft(clock)),
+                fontSize = 12.sp, color = TeslaColors.Ink, textAlign = TextAlign.Center, maxLines = 2,
+                modifier = Modifier.fillMaxWidth(0.8f).background(TeslaColors.Accent, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
             )
-            TextButton(onClick = { vm.cancelNearby() }, modifier = Modifier.height(32.dp)) {
-                Text(stringResource(R.string.nearby_cancel), fontSize = 12.sp, maxLines = 1)
+            val cancelDescription = stringResource(R.string.nearby_cancel_description)
+            TextButton(
+                onClick = { vm.cancelNearby() },
+                modifier = Modifier.padding(top = 2.dp).height(48.dp).semantics { contentDescription = cancelDescription },
+            ) {
+                Text(stringResource(R.string.nearby_cancel), fontSize = 13.sp, maxLines = 1, color = TeslaColors.Red)
             }
         }
         Text(stringResource(R.string.nearby_arm), fontSize = 11.sp, color = TeslaColors.Muted)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-            listOf(QuickAction.FRUNK, QuickAction.TRUNK, QuickAction.LOCK)
-                .filter { ToggleResolver.resolve(it, s, now).command.isNearbySafe() }
-                .forEach { a ->
-                    val name = stringResource(actionName(a))
-                    androidx.wear.compose.material3.FilledTonalIconButton(
-                        onClick = { context.startActivity(ConfirmActivity.intent(context, a, arm = true)) },
-                        modifier = Modifier.size(40.dp).semantics { contentDescription = name },
-                    ) {
-                        androidx.compose.foundation.Image(
-                            androidx.compose.ui.res.painterResource(iconFor(a, s)), contentDescription = null, modifier = Modifier.size(20.dp),
-                        )
-                    }
+            listOf(QuickAction.FRUNK, QuickAction.TRUNK, QuickAction.LOCK).forEach { a ->
+                val resolved = ToggleResolver.resolve(a, s, now).command
+                if (!resolved.isNearbySafe()) return@forEach
+                val description = stringResource(R.string.nearby_arm_description, commandText(resolved).string())
+                FilledTonalIconButton(
+                    onClick = { context.startActivity(ConfirmActivity.intent(context, a, arm = true)) },
+                    modifier = Modifier.size(48.dp).semantics { this.contentDescription = description },
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = TeslaColors.Chip),
+                ) {
+                    Image(painterResource(iconFor(a, s)), contentDescription = null, modifier = Modifier.size(22.dp))
                 }
+            }
         }
     }
 }
+
+private const val TICK_MS = 15_000L
 
 @Composable
 private fun BatteryBar(pct: Int?) {
