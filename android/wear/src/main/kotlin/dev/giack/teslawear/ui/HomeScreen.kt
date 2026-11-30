@@ -34,7 +34,11 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.TextButton
 import dev.giack.teslawear.R
+import dev.giack.teslawear.confirm.ConfirmActivity
+import dev.giack.teslawear.core.Armed
 import dev.giack.teslawear.core.Channel
+import dev.giack.teslawear.core.NearbyCommands
+import dev.giack.teslawear.core.isNearbySafe
 import dev.giack.teslawear.core.QuickAction
 import dev.giack.teslawear.core.RefreshTrigger
 import dev.giack.teslawear.core.RouteOutcome
@@ -86,6 +90,11 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun send(action: QuickAction) = viewModelScope.launch { controller.send(action); graph.notifySurfaces() }
     fun adjustTemp(delta: Float) = controller.adjustTemp(delta)
     fun refreshNow() = viewModelScope.launch { controller.refreshNow(); graph.notifySurfaces() }
+
+    /** The command armed for when the car is near, if any. */
+    val nearbyArmed: StateFlow<Armed?> get() = graph.nearby.store.state
+    val nearbySupported: Boolean get() = graph.nearby.supported()
+    fun cancelNearby() = graph.nearby.cancel()
 }
 
 @Composable
@@ -136,6 +145,7 @@ fun HomeScreen(vm: HomeViewModel, onOpenSetup: () -> Unit) {
                 }
             }
             item { ActionGrid(listOf(QuickAction.LOCK, QuickAction.FRUNK, QuickAction.TRUNK), s, ui.busy, vm, ::label) }
+            if (vm.nearbySupported) item { NearbySection(vm, s, now) }
             item { ClimateSection(s, ui.pendingTemp, ui.busy, vm) }
             item { ActionGrid(listOf(QuickAction.CHARGE_PORT, QuickAction.WINDOWS), s, ui.busy, vm, ::label) }
             item { ActionGrid(listOf(QuickAction.LIGHTS, QuickAction.HORN), s, ui.busy, vm, ::label) }
@@ -188,6 +198,45 @@ private fun ActionGrid(
                     modifier = Modifier.width(64.dp).padding(top = 3.dp),
                 )
             }
+        }
+    }
+}
+
+/**
+ * "When nearby": opens the confirmation in arm mode for frunk, trunk and lock (when it would lock), and
+ * shows the armed command with a one-tap cancel.
+ */
+@Composable
+private fun NearbySection(vm: HomeViewModel, s: dev.giack.teslawear.core.Snapshot?, now: Long) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val armed by vm.nearbyArmed.collectAsState()
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 8.dp)) {
+        val current = armed?.takeIf { now <= it.deadlineMs }
+        val command = current?.let { NearbyCommands.command(it.code) }
+        if (command != null) {
+            Text(
+                stringResource(R.string.nearby_armed, commandText(command).string()), fontSize = 11.sp,
+                color = TeslaColors.Accent, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.fillMaxWidth(0.8f),
+            )
+            TextButton(onClick = { vm.cancelNearby() }, modifier = Modifier.height(32.dp)) {
+                Text(stringResource(R.string.nearby_cancel), fontSize = 12.sp, maxLines = 1)
+            }
+        }
+        Text(stringResource(R.string.nearby_arm), fontSize = 11.sp, color = TeslaColors.Muted)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+            listOf(QuickAction.FRUNK, QuickAction.TRUNK, QuickAction.LOCK)
+                .filter { ToggleResolver.resolve(it, s, now).command.isNearbySafe() }
+                .forEach { a ->
+                    val name = stringResource(actionName(a))
+                    androidx.wear.compose.material3.FilledTonalIconButton(
+                        onClick = { context.startActivity(ConfirmActivity.intent(context, a, arm = true)) },
+                        modifier = Modifier.size(40.dp).semantics { contentDescription = name },
+                    ) {
+                        androidx.compose.foundation.Image(
+                            androidx.compose.ui.res.painterResource(iconFor(a, s)), contentDescription = null, modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
         }
     }
 }
