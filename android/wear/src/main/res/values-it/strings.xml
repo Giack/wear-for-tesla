@@ -234,4 +234,17 @@
     <string name="about_licence">Libera e open source con licenza Apache 2.0</string>
     <string name="about_disclaimer">Non affiliata a Tesla, Inc. né a Google LLC.</string>
     <string name="about_trademarks">Tesla è un marchio di Tesla, Inc. Wear OS è un marchio di Google LLC.</string>
+    <!-- Nearby command: one Bluetooth command sent when the car comes into range. -->
+    <string name="nearby_arm">Quando sei vicino</string>
+    <string name="nearby_hold">Tieni premuto per armare</string>
+    <string name="nearby_armed">Armato · %1$s</string>
+    <string name="nearby_cancel">Annulla</string>
+    <string name="nearby_expired">Comando vicino scaduto</string>
+    <string name="nearby_fired">Inviato · %1$s</string>
+    <string name="nearby_failed">Non inviato · %1$s</string>
+    <string name="nearby_unavailable">Questo orologio non può aspettare l\'auto</string>
+    <string name="nearby_no_car">Apri l\'app vicino all\'auto una volta, poi arma di nuovo</string>
+    <string name="nearby_channel">Comando vicino</string>
+    <string name="nearby_notification">%1$s quando l\'auto è vicina. Tocca per annullare.</string>
+    <string name="nearby_needs_permission">Consenti le notifiche e l\'accesso all\'auto, poi arma di nuovo</string>
 </resources>
