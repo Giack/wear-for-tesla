@@ -93,6 +93,55 @@ class NearbyCommandTest {
         assertNull(arm.armed)
     }
 
+    /** Holds every reader inside load() until all threads have arrived, to force the race. */
+    private class RacingStore(parties: Int) : NearbyStore {
+        private val inner = MemoryNearbyStore()
+        private val gate = java.util.concurrent.CyclicBarrier(parties)
+        @Volatile var racing = false
+        override fun load(): Armed? {
+            val value = inner.load()
+            // Every reader has read before any can clear. Bounded, so correct (serialized) code just
+            // waits out the timeout instead of hanging.
+            if (racing) runCatching { gate.await(1, java.util.concurrent.TimeUnit.SECONDS) }
+            return value
+        }
+        override fun save(armed: Armed?) = inner.save(armed)
+    }
+
+    @Test fun concurrentDetectionsAndExpiryFireExactlyOnce() {
+        repeat(3) {
+            val store = RacingStore(parties = 3)
+            val arm = NearbyArm(store)
+            arm.arm("frunk", t0)
+            store.racing = true
+            val results = java.util.Collections.synchronizedList(mutableListOf<Any?>())
+            val start = java.util.concurrent.CountDownLatch(1)
+            val threads = listOf(
+                Thread { start.await(); results += arm.onDetected(t0 + 1) },
+                Thread { start.await(); results += arm.onDetected(t0 + 2) },
+                // An expiry job whose clock is past the deadline, racing the detections: either it clears
+                // the arm or a detection fires it, never both.
+                Thread { start.await(); results += arm.expireIfDue(t0 + window + 1) },
+            )
+            threads.forEach(Thread::start)
+            start.countDown()
+            threads.forEach { it.join(10_000) }
+            store.racing = false
+            assertEquals(results.toString(), 1, results.count { it is Detection.Fire || it is Armed })
+            assertEquals(results.toString(), 0, results.count { it is Detection.Expired })
+            assertNull(arm.armed)
+        }
+    }
+
+    @Test fun minutesLeftRoundsUpAndStopsAtZero() {
+        val armed = Armed("frunk", t0 + window)
+        assertEquals(10, armed.minutesLeft(t0))
+        assertEquals(10, armed.minutesLeft(t0 + 1))
+        assertEquals(1, armed.minutesLeft(t0 + window - 1))
+        assertEquals(0, armed.minutesLeft(t0 + window))
+        assertEquals(0, armed.minutesLeft(t0 + window + 60_000))
+    }
+
     @Test fun onlyFrunkTrunkAndLockAreNearbySafe() {
         assertEquals(
             setOf<VehicleCommand>(VehicleCommand.OpenFrunk, VehicleCommand.OpenTrunk, VehicleCommand.CloseTrunk, VehicleCommand.Lock),

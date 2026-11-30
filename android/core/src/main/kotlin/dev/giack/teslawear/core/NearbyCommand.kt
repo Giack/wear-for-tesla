@@ -28,7 +28,11 @@ object NearbyCommands {
 }
 
 /** One armed command and the last moment ([deadlineMs], inclusive) it may still run. */
-data class Armed(val code: String, val deadlineMs: Long)
+data class Armed(val code: String, val deadlineMs: Long) {
+    /** Whole minutes left, rounded up (9 min 1 s shows as 10); 0 once the deadline has passed. */
+    fun minutesLeft(nowMs: Long): Int =
+        if (nowMs >= deadlineMs) 0 else ((deadlineMs - nowMs + 59_999) / 60_000).toInt()
+}
 
 /** Where the armed command lives, so a restarted process still knows it (and still knows it fired). */
 interface NearbyStore {
@@ -151,6 +155,10 @@ interface NearbyPlatform {
     fun clearArmed()
     fun scheduleExpiry(armed: Armed)
     fun cancelExpiry()
+    /** The association that appeared is the one for the car the app knows now (not an older one). */
+    fun isCurrentCar(associationId: Int): Boolean
+    /** Drops the system's consent to watch for any car. */
+    fun forgetCar()
 }
 
 sealed interface ArmResult {
@@ -185,18 +193,18 @@ class NearbyController(
         if (!platform.supported()) return ArmResult.Unavailable
         if (!platform.knownCar()) return ArmResult.NoCar
         if (!platform.notificationsAllowed()) return ArmResult.NeedsPermission
-        val near = platform.carInRange()
-        // Next to the car the system chooser can find it, so this is also when the consent is easiest.
-        val association = platform.ensureAssociated()
-        if (near) {
+        if (platform.carInRange()) {
             platform.stopWatching()
             platform.cancelExpiry()
             arm.arm(code, nowMs)
+            // Send first: the car may leave while the consent dialog below is open.
             val outcome = dispatch.onDetected(arm, nowMs)
             platform.showResult(outcome)
+            // Next to the car the system chooser can find it, so this is when the consent is easiest.
+            platform.ensureAssociated()
             return ArmResult.Fired(outcome)
         }
-        when (association) {
+        when (platform.ensureAssociated()) {
             Association.REFUSED -> return ArmResult.NeedsPermission
             Association.NOT_FOUND -> return ArmResult.FirstTimeNearCar
             Association.ASSOCIATED -> Unit
@@ -212,8 +220,12 @@ class NearbyController(
         return ArmResult.Armed(armed)
     }
 
-    /** The system saw the car. Watching stops after the send, so the process stays up while it runs. */
-    suspend fun onCarAppeared(nowMs: Long) {
+    /**
+     * The system saw the device of [associationId]. Watching stops after the send, so the process stays
+     * up while it runs. Any association other than the current car's is ignored.
+     */
+    suspend fun onCarAppeared(associationId: Int, nowMs: Long) {
+        if (!platform.isCurrentCar(associationId)) return
         val outcome = dispatch.onDetected(arm, nowMs)
         if (outcome != DispatchOutcome.Idle) platform.showResult(outcome)
         platform.stopWatching()
@@ -232,5 +244,11 @@ class NearbyController(
         platform.stopWatching()
         platform.cancelExpiry()
         platform.clearArmed()
+    }
+
+    /** Car removed: disarm, stop watching, then drop the consent. */
+    fun forget() {
+        cancel()
+        platform.forgetCar()
     }
 }

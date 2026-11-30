@@ -18,6 +18,7 @@ class NearbyControllerTest {
         var near: Boolean = false,
         var association: Association = Association.ASSOCIATED,
         var watchStarts: Boolean = true,
+        var currentCarId: Int = CAR_ID,
     ) : NearbyPlatform {
         val calls = mutableListOf<String>()
         var probes = 0
@@ -33,6 +34,8 @@ class NearbyControllerTest {
         override fun clearArmed() { calls += "clear" }
         override fun scheduleExpiry(armed: Armed) { calls += "expiry:${armed.deadlineMs}" }
         override fun cancelExpiry() { calls += "cancelExpiry" }
+        override fun isCurrentCar(associationId: Int) = associationId == currentCarId
+        override fun forgetCar() { calls += "disassociate" }
     }
 
     private class Sender(var result: SendResult = SendResult.SENT) {
@@ -40,6 +43,8 @@ class NearbyControllerTest {
         var log: MutableList<String>? = null
         suspend fun send(code: String): SendResult { sent += code; log?.add("send:$code"); return result }
     }
+
+    private companion object { const val CAR_ID = 7 }
 
     private fun controller(platform: FakePlatform, sender: Sender = Sender(), store: NearbyStore = MemoryNearbyStore()) =
         NearbyController(NearbyArm(store), NearbyDispatch(sender::send), platform).also { sender.log = platform.calls }
@@ -70,6 +75,61 @@ class NearbyControllerTest {
         val s = Sender()
         assertEquals(ArmResult.Fired(DispatchOutcome.Sent("frunk", SendResult.SENT)), controller(p, s).arm("frunk", t0))
         assertEquals(listOf("frunk"), s.sent)
+    }
+
+    @Test fun nextToTheCarItSendsBeforeAskingForConsent() = runTest {
+        // The consent dialog can take a while; the car may leave meanwhile, so the send goes first.
+        val p = FakePlatform(near = true)
+        controller(p).arm("frunk", t0)
+        assertTrue(p.calls.indexOf("send:frunk") < p.calls.indexOf("associate"))
+    }
+
+    @Test fun anotherAssociationAppearingIsIgnored() = runTest {
+        val p = FakePlatform()
+        val s = Sender()
+        val c = controller(p, s)
+        c.arm("frunk", t0)
+        p.calls.clear()
+        c.onCarAppeared(CAR_ID + 1, t0 + 1)
+        assertEquals(emptyList<String>(), s.sent)
+        assertEquals(emptyList<String>(), p.calls)
+        assertEquals("frunk", c.armed?.code)
+    }
+
+    @Test fun forgettingTheCarDisarmsStopsWatchingAndDropsTheConsent() = runTest {
+        val p = FakePlatform()
+        val s = Sender()
+        val c = controller(p, s)
+        c.arm("frunk", t0)
+        p.calls.clear()
+        c.forget()
+        assertNull(c.armed)
+        assertEquals(listOf("stop", "cancelExpiry", "clear", "disassociate"), p.calls)
+        c.onCarAppeared(CAR_ID, t0 + 1)
+        assertEquals(emptyList<String>(), s.sent)
+    }
+
+    @Test fun theExpiryJobAfterASendDoesNothing() = runTest {
+        val p = FakePlatform()
+        val c = controller(p)
+        c.arm("frunk", t0)
+        c.onCarAppeared(CAR_ID, t0 + 1)
+        p.calls.clear()
+        c.onExpiryDue(t0 + window + 1)
+        // No "expired" notification may replace the "sent" one.
+        assertEquals(emptyList<String>(), p.calls)
+    }
+
+    @Test fun cancellingDuringTheSendStillSendsOnceAndStaysDisarmed() = runTest {
+        val p = FakePlatform()
+        lateinit var c: NearbyController
+        val sent = mutableListOf<String>()
+        c = NearbyController(NearbyArm(MemoryNearbyStore()), NearbyDispatch { code -> sent += code; c.cancel(); SendResult.SENT }, p)
+        c.arm("trunk", t0)
+        c.onCarAppeared(CAR_ID, t0 + 1)
+        c.onCarAppeared(CAR_ID, t0 + 2)
+        assertEquals(listOf("trunk"), sent)
+        assertNull(c.armed)
     }
 
     @Test fun oneProbeOnlyEvenWhenItFindsNothing() = runTest {
@@ -139,8 +199,8 @@ class NearbyControllerTest {
         val c = controller(p, s)
         c.arm("frunk", t0)
         p.calls.clear()
-        c.onCarAppeared(t0 + 1_000)
-        c.onCarAppeared(t0 + 2_000)
+        c.onCarAppeared(CAR_ID, t0 + 1_000)
+        c.onCarAppeared(CAR_ID, t0 + 2_000)
         assertEquals(listOf("frunk"), s.sent)
         // Watching stops only after the send, so the system keeps the process up while it runs.
         assertEquals(
@@ -155,7 +215,7 @@ class NearbyControllerTest {
         val c = controller(p, s)
         c.arm("lock", t0)
         p.calls.clear()
-        c.onCarAppeared(t0 + window + 1)
+        c.onCarAppeared(CAR_ID, t0 + window + 1)
         assertEquals(emptyList<String>(), s.sent)
         assertEquals(listOf("result:${DispatchOutcome.Expired("lock")}", "stop", "cancelExpiry"), p.calls)
     }
@@ -165,8 +225,8 @@ class NearbyControllerTest {
         val s = Sender(SendResult.NOT_SENT)
         val c = controller(p, s)
         c.arm("trunk", t0)
-        c.onCarAppeared(t0 + 1)
-        c.onCarAppeared(t0 + 2)
+        c.onCarAppeared(CAR_ID, t0 + 1)
+        c.onCarAppeared(CAR_ID, t0 + 2)
         assertEquals(listOf("trunk"), s.sent)
         assertTrue("result:${DispatchOutcome.Sent("trunk", SendResult.NOT_SENT)}" in p.calls)
     }
@@ -200,7 +260,7 @@ class NearbyControllerTest {
         c.cancel()
         assertNull(c.armed)
         assertEquals(listOf("stop", "cancelExpiry", "clear"), p.calls)
-        c.onCarAppeared(t0 + 1)
+        c.onCarAppeared(CAR_ID, t0 + 1)
         assertEquals(emptyList<String>(), s.sent)
     }
 
@@ -210,7 +270,7 @@ class NearbyControllerTest {
         val c = controller(p, s)
         c.arm("frunk", t0)
         c.arm("lock", t0 + 1)
-        c.onCarAppeared(t0 + 2)
+        c.onCarAppeared(CAR_ID, t0 + 2)
         assertEquals(listOf("lock"), s.sent)
     }
 
@@ -224,7 +284,7 @@ class NearbyControllerTest {
         c.arm("lock", t0 + 1)
         assertTrue("stop" in p.calls && "cancelExpiry" in p.calls)
         assertEquals(listOf("lock"), s.sent)
-        c.onCarAppeared(t0 + 2)
+        c.onCarAppeared(CAR_ID, t0 + 2)
         assertEquals(listOf("lock"), s.sent)
     }
 }

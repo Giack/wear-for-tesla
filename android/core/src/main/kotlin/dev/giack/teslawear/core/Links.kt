@@ -36,13 +36,6 @@ interface BleLink {
 /** Fleet API path to the car. */
 interface CloudLink {
     val commands: CommandRunner
-
-    /**
-     * Sends a VCSEC command straight over Bluetooth for the nearby command: no wake, no cloud.
-     * Links that cannot do this fail, so a fake never pretends a command was sent.
-     */
-    suspend fun sendLocal(cmd: VehicleCommand): CommandResult = CommandResult.Failed("local send not supported")
-
     val api: VehicleApi
     val vin: String
 }
