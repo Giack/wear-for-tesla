@@ -274,6 +274,6 @@
     <string name="nearby_replaces">Sustituye el comando armado</string>
     <string name="nearby_expired_command">Caducado · %1$s</string>
     <string name="nearby_channel_armed">Comando cercano armado</string>
-    <string name="nearby_range_note">Se envía cuando el coche está al alcance de Bluetooth</string>
-    <string name="nearby_hold_caption">Al acercarte</string>
+    <string name="nearby_range_note">Envía en rango Bluetooth</string>
+    <string name="nearby_hold_caption">Cerca</string>
 </resources>

@@ -278,6 +278,6 @@
     <string name="nearby_replaces">Replaces the armed command</string>
     <string name="nearby_expired_command">Expired · %1$s</string>
     <string name="nearby_channel_armed">Nearby command armed</string>
-    <string name="nearby_range_note">Sent when the car is in Bluetooth range</string>
-    <string name="nearby_hold_caption">When nearby</string>
+    <string name="nearby_range_note">Fires in Bluetooth range</string>
+    <string name="nearby_hold_caption">Nearby</string>
 </resources>

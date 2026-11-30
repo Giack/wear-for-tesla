@@ -167,7 +167,7 @@ class ConfirmActivity : ComponentActivity() {
                                 item {
                                     Text(
                                         stringResource(R.string.nearby_range_note), fontSize = 11.sp, color = TeslaColors.Amber,
-                                        textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(top = 2.dp, start = 16.dp, end = 16.dp),
+                                        textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(horizontal = 4.dp),
                                     )
                                 }
                             }
@@ -180,17 +180,17 @@ class ConfirmActivity : ComponentActivity() {
                                     // Nothing to hold until the command is resolved, so the layout never shifts under a finger.
                                     Phase.RESOLVING -> Spacer(Modifier.height(96.dp))
                                     else -> Row(
-                                        Modifier.padding(top = 6.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        Modifier.padding(top = 4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(0.dp),
                                         verticalAlignment = Alignment.Top,
                                     ) {
                                         // Both holds sit in same-height slots, so their captions line up.
                                         // Two holds must both sit inside the circle, so they are smaller than a lone one (both ≥ 48 dp).
-                                        val slot = if (armMode || !ui.nearby) 72.dp else 56.dp
+                                        val slot = if (armMode || !ui.nearby) 72.dp else 52.dp
                                         if (!armMode) {
                                             HoldSlot(slot, if (ui.nearby) stringResource(R.string.nearby_now) else null) {
                                                 HoldToConfirmButton(
-                                                    icon = iconFor(action), label = label, active = false, size = if (ui.nearby) 56.dp else 72.dp,
+                                                    icon = iconFor(action), label = label, active = false, size = if (ui.nearby) 52.dp else 72.dp,
                                                     enabled = canHold, onConfirmed = vm::confirm,
                                                 )
                                             }
@@ -199,9 +199,11 @@ class ConfirmActivity : ComponentActivity() {
                                         if (ui.nearby) {
                                             HoldSlot(slot, stringResource(R.string.nearby_hold_caption)) {
                                                 Box {
+                                                    // Outlined next to the filled "Now" hold, so the two never look alike.
                                                     HoldToConfirmButton(
                                                         icon = iconFor(action), label = stringResource(R.string.nearby_arm_description, label), active = false,
-                                                        size = if (armMode) 72.dp else 48.dp, enabled = canHold, onConfirmed = vm::armNearby,
+                                                        size = if (armMode) 72.dp else 48.dp, enabled = canHold, outlined = !armMode,
+                                                        onConfirmed = vm::armNearby,
                                                     )
                                                     Image(
                                                         painterResource(R.drawable.ic_timer), null,
@@ -243,7 +245,7 @@ class ConfirmActivity : ComponentActivity() {
     /** A hold centred in a fixed-height slot, with an optional caption that may wrap but is never cut. */
     @Composable
     private fun HoldSlot(height: Dp, caption: String?, hold: @Composable () -> Unit) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(72.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(74.dp)) {
             Box(Modifier.height(height + 4.dp), contentAlignment = Alignment.Center) { hold() }
             caption?.let {
                 Text(it, fontSize = 11.sp, color = TeslaColors.Muted, maxLines = 2, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 2.dp))

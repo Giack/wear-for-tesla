@@ -16,7 +16,7 @@ A command that needs Fleet mode is marked **Fleet** in the list and on the Tile.
 
 A tap opens the same hold-to-confirm screen as a command from the app. The screen names the exact action and how old the known state is. Nothing is sent until the ring fills.
 
-For **Open frunk**, **Open** or **Close trunk** and **Lock**, the same screen has two holds: **Now** sends the command at once, and **When nearby**, the smaller one with a stopwatch badge, arms it to be sent over Bluetooth the next time the car is in range, within ten minutes. See [When nearby](nearby.md).
+For **Open frunk**, **Open** or **Close trunk** and **Lock**, the same screen has two holds: **Now**, the filled one, sends the command at once, and **Nearby**, the outlined one with a stopwatch badge, arms it to be sent over Bluetooth the next time the car is in range, within ten minutes. See [When nearby](nearby.md).
 
 Opening or showing the Tile does not wake the car. It reads the state already on the watch, and, when the screen is on and that state is old, it tries a direct Bluetooth read of the car it already knows. A sleeping car stays asleep. Waking happens only for a command you have confirmed, or when you tap **Refresh** in the app.
 

@@ -12,11 +12,11 @@ It is **off until you arm a command**. Nothing is watched, scanned or sent befor
 ## Arm a command
 
 - From the app: under the frunk, trunk and lock buttons, **When nearby** lists the commands you can arm. Tap one, then hold until the ring fills.
-- From the Tile or a complication: the confirmation screen shows two holds. **Now** sends the command right away, as before. **When nearby**, the smaller one with a stopwatch badge, arms it.
+- From the Tile or a complication: the confirmation screen shows two holds. **Now**, the filled one, sends the command right away, as before. **Nearby**, the outlined one with a stopwatch badge, arms it.
 
 <div class="screens" markdown>
 <figure markdown="span">
-![Confirmation with two holds: Now, and When nearby with a stopwatch badge](assets/screens/nearby-confirm.png)
+![Confirmation with two holds: Now, filled, and Nearby, outlined with a stopwatch badge](assets/screens/nearby-confirm.png)
 <figcaption>From the Tile</figcaption>
 </figure>
 <figure markdown="span">

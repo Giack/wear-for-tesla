@@ -258,6 +258,6 @@
     <string name="nearby_replaces">Sostituisce il comando armato</string>
     <string name="nearby_expired_command">Scaduto · %1$s</string>
     <string name="nearby_channel_armed">Comando vicino armato</string>
-    <string name="nearby_range_note">Parte quando l\'auto è nel raggio Bluetooth</string>
-    <string name="nearby_hold_caption">Da vicino</string>
+    <string name="nearby_range_note">Parte nel raggio Bluetooth</string>
+    <string name="nearby_hold_caption">Vicino</string>
 </resources>
