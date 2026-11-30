@@ -14,6 +14,21 @@ It is **off until you arm a command**. Nothing is watched, scanned or sent befor
 - From the app: under the frunk, trunk and lock buttons, **When nearby** lists the commands you can arm. Tap one, then hold until the ring fills.
 - From the Tile or a complication: the confirmation screen shows two holds. **Now** sends the command right away, as before. **When nearby**, the smaller one with a stopwatch badge, arms it.
 
+<div class="screens" markdown>
+<figure markdown="span">
+![Confirmation with two holds: Now, and When nearby with a stopwatch badge](assets/screens/nearby-confirm.png)
+<figcaption>From the Tile</figcaption>
+</figure>
+<figure markdown="span">
+![Arm mode: one hold marked When nearby](assets/screens/nearby-arm.png)
+<figcaption>From the app</figcaption>
+</figure>
+<figure markdown="span">
+![Check mark and "Armed for 10 min · Open frunk"](assets/screens/nearby-armed.png)
+<figcaption>Armed</figcaption>
+</figure>
+</div>
+
 The command is the one the confirmation screen names, such as **Open frunk**, **Close trunk** or **Lock**. The watch does not pick a different direction when the car appears.
 
 **Arm the first time next to the car.** The first time, the watch asks for two things: permission to show notifications, and the system's consent to watch for your car. To ask for that consent, Wear OS has to find the car over Bluetooth, so it must be in range. The dialog names the car by its Bluetooth name (a code starting with `S`), not by its VIN. After that, it is not asked again, and you can arm from anywhere. Armed far from the car before that, the watch says **First time: arm next to the car**.
@@ -25,7 +40,22 @@ If the car is already in range when you arm, the command goes out at once.
 - **One command.** Arming another one replaces the first.
 - **Ten minutes.** The home screen shows the command and the minutes left. If the car does not show up in that time, the command is dropped and you get a short notification such as "Expired · Open frunk".
 - **Once.** When the car is seen, the command is sent once and the arm is cleared before it goes out. A command that failed or whose result is unknown is not retried.
-- **Cancel in one tap.** While armed, a notification counts down the time left. Tap **Cancel** on the notification, or on the app's home screen. Tapping the notification itself opens the app and does not cancel.
+- **Cancel in one tap.** While armed, a notification shows the command; the home screen shows the minutes left. Tap **Cancel** on the notification, or on the app's home screen. Tapping the notification itself opens the app and does not cancel.
+
+<div class="screens" markdown>
+<figure markdown="span">
+![Home: "Armed · Open frunk · 10 min", Cancel, and the When nearby buttons](assets/screens/nearby-home.png)
+<figcaption>Home</figcaption>
+</figure>
+<figure markdown="span">
+![Notification "Armed · Open frunk" with a Cancel button](assets/screens/nearby-notification.png)
+<figcaption>Notification</figcaption>
+</figure>
+<figure markdown="span">
+![Notification "Expired · Open frunk"](assets/screens/nearby-expired.png)
+<figcaption>Expired</figcaption>
+</figure>
+</div>
 
 ## Which commands
 
