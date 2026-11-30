@@ -28,10 +28,10 @@ Do not edit `values/`, `values-it/` or `values-es/`. Spanish landed in [#45](htt
 |---|---|
 | German (`values-de`) | [#23](https://github.com/Giack/wear-for-tesla/issues/23) |
 | French (`values-fr`) | [#24](https://github.com/Giack/wear-for-tesla/issues/24) |
-| Portuguese (`values-pt`) | [#PT](https://github.com/Giack/wear-for-tesla/issues/PT) |
-| Dutch (`values-nl`) | [#NL](https://github.com/Giack/wear-for-tesla/issues/NL) |
-| Norwegian Bokmål (`values-nb`) | [#NB](https://github.com/Giack/wear-for-tesla/issues/NB) |
-| Polish (`values-pl`) | [#PL](https://github.com/Giack/wear-for-tesla/issues/PL) |
+| Portuguese (`values-pt`) | [#46](https://github.com/Giack/wear-for-tesla/issues/46) |
+| Dutch (`values-nl`) | [#47](https://github.com/Giack/wear-for-tesla/issues/47) |
+| Norwegian Bokmål (`values-nb`) | [#48](https://github.com/Giack/wear-for-tesla/issues/48) |
+| Polish (`values-pl`) | [#49](https://github.com/Giack/wear-for-tesla/issues/49) |
 
 Another language? Open an issue first, or just send the pull request.
 
