@@ -10,12 +10,14 @@ rate limit). If the API cannot be reached the committed files stay as they are a
 so a site build never breaks because of it.
 
 Usage: contributors.py [--summary FILE]
-  --summary FILE  write a Markdown note of the logins added and removed (used for the PR body)
+  --summary FILE  write a Markdown note of the logins added and removed (used for the PR body).
+                  The file is written only when the set of logins changed, not for new counts.
 """
 from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -25,7 +27,14 @@ MAINTAINER = "Giack"
 START = "<!-- contributors:start -->"
 END = "<!-- contributors:end -->"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+API = "https://api.github.com/"
+MAX_PAGES = 20
+LOGIN_RE = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")
 TARGETS = ("README.md", os.path.join("docs", "contributors.md"))
+
+
+def valid_login(login):
+    return isinstance(login, str) and LOGIN_RE.fullmatch(login) is not None
 
 
 def is_bot(entry):
@@ -37,11 +46,22 @@ def people(entries):
     """Keep (login, contributions) for real accounts: no bots, no anonymous entries."""
     out = []
     for e in entries:
-        login = e.get("login")
-        if not login or is_bot(e):
+        if not isinstance(e, dict):
             continue
-        out.append((login, int(e.get("contributions") or 0)))
+        login = e.get("login")
+        if not valid_login(login) or is_bot(e):
+            continue
+        n = e.get("contributions")
+        out.append((login, n if isinstance(n, int) and not isinstance(n, bool) else 0))
     return out
+
+
+def login_diff(old, new):
+    """(added, removed) between two login lists, each in order, ignoring counts."""
+    old_set, new_set = set(old), set(new)
+    added = [l for l in new if l not in old_set]
+    removed = [l for l in old if l not in new_set]
+    return added, removed
 
 
 def ordered(pairs):
@@ -84,9 +104,10 @@ def logins_in_block(text):
 
 def fetch(token):
     entries = []
-    page = 1
-    while True:
-        url = "https://api.github.com/repos/{0}/contributors?per_page=100&page={1}".format(REPO, page)
+    for page in range(1, MAX_PAGES + 1):
+        url = "{0}repos/{1}/contributors?per_page=100&page={2}".format(API, REPO, page)
+        if not url.startswith(API):
+            raise ValueError("unexpected URL")
         req = urllib.request.Request(url, headers={
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28",
@@ -100,8 +121,8 @@ def fetch(token):
             raise ValueError("unexpected API response")
         entries.extend(batch)
         if len(batch) < 100:
-            return entries
-        page += 1
+            break
+    return entries
 
 
 def warn(message):
@@ -123,7 +144,7 @@ def main(argv):
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     try:
         pairs = ordered(people(fetch(token)))
-    except (urllib.error.URLError, OSError, ValueError) as exc:
+    except (urllib.error.URLError, OSError, ValueError, TypeError, AttributeError) as exc:
         # Never print the request: only the exception class, which cannot hold the token.
         warn("contributors API unavailable ({0}); keeping the committed lists".format(type(exc).__name__))
         return 0
@@ -134,7 +155,6 @@ def main(argv):
     block = render_block(pairs)
     new_logins = [p[0] for p in pairs]
     added, removed = [], []
-    changed = False
     for rel in TARGETS:
         path = os.path.join(ROOT, rel)
         try:
@@ -148,24 +168,23 @@ def main(argv):
             warn("{0} has no contributors markers; skipped".format(rel))
             continue
         old = logins_in_block(text)
-        added += [l for l in new_logins if l not in old and l not in added]
-        removed += [l for l in old if l not in new_logins and l not in removed]
+        add, rem = login_diff(old, new_logins)
+        added += [l for l in add if l not in added]
+        removed += [l for l in rem if l not in removed]
         if updated != text:
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(updated)
-            changed = True
             print("updated " + rel)
         else:
             print("unchanged " + rel)
 
-    if summary_path and changed:
+    # The summary exists only when the set of logins changed: a count-only change is not worth a PR.
+    if summary_path and (added or removed):
         lines = []
         if added:
-            lines.append("Added: " + ", ".join("@" + l for l in added))
+            lines.append("Added: " + ", ".join("`{0}`".format(l) for l in added))
         if removed:
-            lines.append("Removed: " + ", ".join("@" + l for l in removed))
-        if not lines:
-            lines.append("Contribution counts changed.")
+            lines.append("Removed: " + ", ".join("`{0}`".format(l) for l in removed))
         with open(summary_path, "w", encoding="utf-8") as fh:
             fh.write("\n\n".join(lines) + "\n")
     return 0

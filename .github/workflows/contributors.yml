@@ -39,8 +39,10 @@ jobs:
           TOKEN: ${{ secrets.CONTRIBUTORS_TOKEN }}
         run: |
           set -euo pipefail
-          if git diff --quiet -- README.md docs/contributors.md; then
-            echo "Contributors list is up to date."
+          # The script writes the summary only when the set of logins changed. A new contribution
+          # count alone (every merge raises the maintainer's) is not worth a pull request.
+          if [[ ! -f "$RUNNER_TEMP/summary.md" ]] || git diff --quiet -- README.md docs/contributors.md; then
+            echo "No contributor was added or removed."
             exit 0
           fi
           if [[ -z "$TOKEN" ]]; then
@@ -48,17 +50,24 @@ jobs:
             exit 0
           fi
           echo "::add-mask::$TOKEN"
-          export GH_TOKEN="$TOKEN"
           branch=contributors-bot
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$branch"
           git add README.md docs/contributors.md
-          git commit -m "Docs: refresh contributors"
-          git push --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$branch"
-          # Pushing to an open PR's branch already updates it; refresh its body and open one otherwise.
-          if [[ "$(gh pr list --head "$branch" --state open --json number --jq 'length')" != 0 ]]; then
-            gh pr edit "$branch" --body-file "$RUNNER_TEMP/summary.md"
+          # No git hooks: nothing from the checkout runs while the token is in the environment.
+          git -c core.hooksPath=/dev/null commit -q -m "Docs: refresh contributors"
+          # The token goes in through the environment, not on a command line or in the remote URL.
+          basic=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $basic" \
+            git -c core.hooksPath=/dev/null push --force origin "$branch"
+          export GH_TOKEN="$TOKEN"
+          # Same-repository PRs only: a fork can have a branch with this name too. Act by number.
+          number=$(gh pr list --head "$branch" --state open --json number,isCrossRepository \
+            --jq '[.[] | select(.isCrossRepository == false)][0].number // empty')
+          if [[ -n "$number" ]]; then
+            gh pr edit "$number" --body-file "$RUNNER_TEMP/summary.md"
           else
             gh pr create --head "$branch" --base main --title "Docs: refresh contributors" \
               --body-file "$RUNNER_TEMP/summary.md"

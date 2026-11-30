@@ -25,6 +25,31 @@ class BotFilter(unittest.TestCase):
         self.assertTrue(c.is_bot({"login": "x", "type": "Bot"}))
 
 
+class Hardening(unittest.TestCase):
+    def test_invalid_logins_and_junk_entries_dropped(self):
+        junk = [None, "x", 3, {"login": "bad login", "contributions": 1},
+                {"login": "-lead", "contributions": 1}, {"login": "a" * 40, "contributions": 1},
+                {"login": "ok", "contributions": "NaN"}, {"login": ["x"]}]
+        self.assertEqual(c.people(junk), [("ok", 0)])
+
+    def test_valid_login(self):
+        self.assertTrue(c.valid_login("a-b1"))
+        self.assertFalse(c.valid_login("a[bot]"))
+        self.assertFalse(c.valid_login(""))
+        self.assertFalse(c.valid_login(None))
+
+
+class LoginDiff(unittest.TestCase):
+    def test_counts_only_is_no_change(self):
+        self.assertEqual(c.login_diff(["a", "Giack"], ["a", "Giack"]), ([], []))
+
+    def test_added_and_removed(self):
+        self.assertEqual(c.login_diff(["a", "Giack"], ["b", "Giack"]), (["b"], ["a"]))
+
+    def test_order_change_is_no_change(self):
+        self.assertEqual(c.login_diff(["a", "b"], ["b", "a"]), ([], []))
+
+
 class Ordering(unittest.TestCase):
     def test_maintainer_last_others_by_contributions(self):
         self.assertEqual(
