@@ -121,13 +121,38 @@ class AndroidBleLink(
     }
 
     /** Tile and background read: no scan (Android rejects it outside the foreground); a direct connection to the remembered address. */
-    @android.annotation.SuppressLint("MissingPermission")
     override suspend fun readKnownCarStatus(): Snapshot? {
-        if (context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED) return null
-        val address = knownCar(context).getString(KEY_ADDRESS, null) ?: return null.also { Diag.i("BLE direct: no car seen yet (open the app near the car once)") }
-        val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.takeIf { it.isEnabled } ?: return null
-        if (!transport.isConnected) lastDevice = adapter.getRemoteDevice(address)
+        if (!useKnownCar()) return null
         return readStatus()
+    }
+
+    /**
+     * Points the transport at the remembered address without scanning. False without the permission,
+     * with Bluetooth off, or when no car was ever seen.
+     */
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun useKnownCar(): Boolean {
+        if (context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED) return false
+        val address = knownCarAddress(context) ?: return false.also { Diag.i("BLE direct: no car seen yet (open the app near the car once)") }
+        val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.takeIf { it.isEnabled } ?: return false
+        if (!transport.isConnected) lastDevice = adapter.getRemoteDevice(address)
+        return true
+    }
+
+    /**
+     * Nearby command: one VCSEC command through the raw executor, to the remembered address. It never
+     * goes through the runner that wakes infotainment, and it refuses anything outside VCSEC.
+     */
+    override suspend fun sendLocal(cmd: VehicleCommand): CommandResult {
+        require(cmd.domain == Domain.VCSEC && cmd != VehicleCommand.WakeVehicle) { "not a nearby command: $cmd" }
+        if (!useKnownCar()) throw TransportUnavailableException("no known car to send to")
+        idleJob?.cancel()
+        return try {
+            executor.execute(cmd).also { scheduleDisconnect() }
+        } catch (e: TransportUnavailableException) {
+            forgetDevice()
+            throw e
+        }
     }
 
     override suspend fun readStatus(): Snapshot? {
@@ -188,6 +213,9 @@ class AndroidBleLink(
     companion object {
         private const val KEY_ADDRESS = "address"
         private fun knownCar(context: Context) = context.getSharedPreferences("ble_known_car", Context.MODE_PRIVATE)
+
+        /** The car's Bluetooth address from the last successful scan; null if none was seen yet. */
+        fun knownCarAddress(context: Context): String? = knownCar(context).getString(KEY_ADDRESS, null)
 
         /** Forgets the car's Bluetooth address (car removed). */
         fun forgetKnownCar(context: Context) = knownCar(context).edit().clear().apply()
