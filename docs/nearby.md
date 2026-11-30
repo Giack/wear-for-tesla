@@ -11,7 +11,7 @@ It is **off until you arm a command**. Nothing is watched, scanned or sent befor
 
 The command is the one the confirmation screen names, such as **Open frunk**, **Close trunk** or **Lock**. The watch does not pick a different direction when the car appears.
 
-The first time, the watch asks for two things: permission to show notifications, and the system's consent to watch for your car. Give that consent with the car close by, so the system can find it. After that, it is not asked again.
+**Arm the first time next to the car.** The first time, the watch asks for two things: permission to show notifications, and the system's consent to watch for your car. To ask for that consent, Wear OS has to find the car over Bluetooth, so it must be in range. The dialog names the car by its Bluetooth name (a code starting with `S`), not by its VIN. After that, it is not asked again, and you can arm from anywhere. Armed far from the car before that, the watch says **Arm it next to the car the first time**.
 
 If the car is already in range when you arm, the command goes out at once.
 

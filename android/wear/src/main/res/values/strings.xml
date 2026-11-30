@@ -267,4 +267,5 @@
     <string name="nearby_channel">Nearby command</string>
     <string name="nearby_notification">%1$s when the car is near. Tap to cancel.</string>
     <string name="nearby_needs_permission">Allow notifications and access to the car, then arm again</string>
+    <string name="nearby_first_near_car">Arm it next to the car the first time</string>
 </resources>

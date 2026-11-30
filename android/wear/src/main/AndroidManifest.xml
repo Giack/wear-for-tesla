@@ -11,7 +11,6 @@
     <!-- Nearby command: the system watches for the car's address while one command is armed. -->
     <uses-feature android:name="android.software.companion_device_setup" android:required="false" />
     <uses-permission android:name="android.permission.REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE" />
-    <uses-permission android:name="android.permission.REQUEST_COMPANION_SELF_MANAGED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application

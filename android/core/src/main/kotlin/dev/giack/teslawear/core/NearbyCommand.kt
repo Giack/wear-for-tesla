@@ -161,8 +161,13 @@ sealed interface ArmResult {
     data object Refused : ArmResult
     /** This watch cannot watch for the car. */
     data object Unavailable : ArmResult
-    /** No car address saved yet, or the system could not find the car to associate it. */
+    /** No car address saved yet. */
     data object NoCar : ArmResult
+    /**
+     * No consent to watch for the car yet, and the system could not find it to ask: its chooser scans
+     * for the car, so the first arm has to happen next to it.
+     */
+    data object FirstTimeNearCar : ArmResult
     /** Notifications or the association were refused. */
     data object NeedsPermission : ArmResult
 }
@@ -193,7 +198,7 @@ class NearbyController(
         }
         when (association) {
             Association.REFUSED -> return ArmResult.NeedsPermission
-            Association.NOT_FOUND -> return ArmResult.NoCar
+            Association.NOT_FOUND -> return ArmResult.FirstTimeNearCar
             Association.ASSOCIATED -> Unit
         }
         arm.arm(code, nowMs)

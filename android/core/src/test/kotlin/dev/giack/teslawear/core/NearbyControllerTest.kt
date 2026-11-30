@@ -113,7 +113,8 @@ class NearbyControllerTest {
     @Test fun anAssociationThatCannotFindTheCarDoesNotArm() = runTest {
         val p = FakePlatform(association = Association.NOT_FOUND)
         val c = controller(p)
-        assertEquals(ArmResult.NoCar, c.arm("frunk", t0))
+        // The system chooser needs the car in range: the first arm has to happen next to it.
+        assertEquals(ArmResult.FirstTimeNearCar, c.arm("frunk", t0))
         assertNull(c.armed)
     }
 

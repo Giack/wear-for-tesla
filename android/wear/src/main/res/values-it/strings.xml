@@ -247,4 +247,5 @@
     <string name="nearby_channel">Comando vicino</string>
     <string name="nearby_notification">%1$s quando l\'auto è vicina. Tocca per annullare.</string>
     <string name="nearby_needs_permission">Consenti le notifiche e l\'accesso all\'auto, poi arma di nuovo</string>
+    <string name="nearby_first_near_car">La prima volta arma il comando vicino all\'auto</string>
 </resources>

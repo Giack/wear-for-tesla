@@ -46,7 +46,6 @@ class NearbyGuardTest {
                 "android.permission.ACCESS_FINE_LOCATION",
                 "android.permission.BLUETOOTH_CONNECT",
                 "android.permission.REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE",
-                "android.permission.REQUEST_COMPANION_SELF_MANAGED",
                 "android.permission.POST_NOTIFICATIONS",
             ),
             permissions,
@@ -54,6 +53,8 @@ class NearbyGuardTest {
         // Beacon adverts are dropped with neverForLocation, and Teslas advertise that way.
         assertTrue("neverForLocation", !Regex("""usesPermissionFlags""").containsMatchIn(manifest))
         assertTrue(manifest.contains("""android:name="android.software.companion_device_setup" android:required="false""""))
+        // The association is a normal, system-watched one: no self-managed request, so no permission for it.
+        assertTrue(!manifest.contains("REQUEST_COMPANION_SELF_MANAGED"))
     }
 
     @Test fun thePresenceServiceIsBoundOnlyByTheSystemAndTheReceiverIsPrivate() {

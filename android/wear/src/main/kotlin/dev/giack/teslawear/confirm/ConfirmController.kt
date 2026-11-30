@@ -92,6 +92,7 @@ class ConfirmController(
                 null -> Phase.ERROR to text(R.string.nearby_expired)
             }
             ArmResult.NoCar -> Phase.ERROR to text(R.string.nearby_no_car)
+            ArmResult.FirstTimeNearCar -> Phase.ERROR to text(R.string.nearby_first_near_car)
             ArmResult.NeedsPermission -> Phase.ERROR to text(R.string.nearby_needs_permission)
             ArmResult.Unavailable, ArmResult.Refused -> Phase.ERROR to text(R.string.nearby_unavailable)
         }
