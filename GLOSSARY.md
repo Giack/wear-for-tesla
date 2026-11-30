@@ -32,6 +32,10 @@ _Avoid_: cloud mode, online mode
 A user's own registration on developer.tesla.com, with its client credentials and the domain that publishes its Cloud key.
 _Avoid_: Tesla app (that is Tesla's phone app), partner app
 
+**Nearby command**:
+One Bluetooth command (open frunk, open or close trunk, lock) that the watch sends once, the next time the car is in Bluetooth range within ten minutes. The user **arms** it with a hold; while waiting it is **armed**.
+_Avoid_: scheduled command, geofence, auto command
+
 ### Builds and images
 
 **Public build**:
