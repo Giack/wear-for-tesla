@@ -20,7 +20,7 @@ It is **off until you arm a command**. Nothing is watched, scanned or sent befor
 <figcaption>From the Tile</figcaption>
 </figure>
 <figure markdown="span">
-![Arm mode: one hold marked When nearby](assets/screens/nearby-arm.png)
+![Arm mode: one hold marked Nearby](assets/screens/nearby-arm.png)
 <figcaption>From the app</figcaption>
 </figure>
 <figure markdown="span">
