@@ -1,0 +1,74 @@
+# Keeps the contributors list in README.md and docs/contributors.md current.
+# main takes no direct pushes, so a change goes out as a pull request on the branch contributors-bot.
+# The default GITHUB_TOKEN would open a PR whose checks never start, and "Build and test" is required,
+# so the push and the PR use the fine-grained token in the secret CONTRIBUTORS_TOKEN
+# (this repository only; Contents and Pull requests read/write). Without the secret the job only logs.
+name: Contributors
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: contributors
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Generate the lists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/contributors.py --summary "$RUNNER_TEMP/summary.md"
+
+      - name: Open or update the pull request
+        env:
+          TOKEN: ${{ secrets.CONTRIBUTORS_TOKEN }}
+        run: |
+          set -euo pipefail
+          # The script writes the summary only when the set of logins changed. A new contribution
+          # count alone (every merge raises the maintainer's) is not worth a pull request.
+          if [[ ! -f "$RUNNER_TEMP/summary.md" ]] || git diff --quiet -- README.md docs/contributors.md; then
+            echo "No contributor was added or removed."
+            exit 0
+          fi
+          if [[ -z "$TOKEN" ]]; then
+            echo "Lists are out of date, but the secret CONTRIBUTORS_TOKEN is not set: no pull request."
+            exit 0
+          fi
+          echo "::add-mask::$TOKEN"
+          branch=contributors-bot
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add README.md docs/contributors.md
+          # No git hooks: nothing from the checkout runs while the token is in the environment.
+          git -c core.hooksPath=/dev/null commit -q -m "Docs: refresh contributors"
+          # The token goes in through the environment, not on a command line or in the remote URL.
+          basic=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $basic" \
+            git -c core.hooksPath=/dev/null push --force origin "$branch"
+          export GH_TOKEN="$TOKEN"
+          # Same-repository PRs only: a fork can have a branch with this name too. Act by number.
+          number=$(gh pr list --head "$branch" --state open --json number,isCrossRepository \
+            --jq '[.[] | select(.isCrossRepository == false)][0].number // empty')
+          if [[ -n "$number" ]]; then
+            gh pr edit "$number" --body-file "$RUNNER_TEMP/summary.md"
+          else
+            gh pr create --head "$branch" --base main --title "Docs: refresh contributors" \
+              --body-file "$RUNNER_TEMP/summary.md"
+          fi

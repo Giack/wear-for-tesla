@@ -87,9 +87,18 @@ Design notes and decision records are in `design/`. Vocabulary for the project i
 
 Pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: it is the short path for a new language (`values-xx/strings.xml`) and for a new car model (the project's own pipeline only; Tesla assets are forbidden).
 
-Looking for somewhere to start? Browse the [good first issues](https://github.com/Giack/wear-for-tesla/labels/good%20first%20issue).
+Looking for somewhere to start? Browse the [good first issues](https://github.com/Giack/wear-for-tesla/labels/good%20first%20issue), or add a language with the [Come tradurre](https://giack.github.io/wear-for-tesla/translating/) guide.
 
 Changes reach `main` only through reviewed pull requests. Report security problems privately ([SECURITY.md](SECURITY.md)).
+
+## Contributors
+
+<!-- contributors:start -->
+- [@SantiagoAgudelo369](https://github.com/SantiagoAgudelo369) · 1
+- [@Giack](https://github.com/Giack) · 35
+<!-- contributors:end -->
+
+Live list, regenerated from the GitHub contributors API (bots left out): [Contributors](https://giack.github.io/wear-for-tesla/contributors/).
 
 ## Privacy and licence
 

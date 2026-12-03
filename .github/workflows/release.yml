@@ -80,6 +80,44 @@ jobs:
           VERSION_NAME: ${{ steps.version.outputs.name }}
           PRERELEASE: ${{ steps.version.outputs.prerelease }}
         run: |
-          flags=(--generate-notes --title "Wear for Tesla $VERSION_NAME")
-          [[ "$PRERELEASE" == true ]] && flags+=(--prerelease)
+          set -euo pipefail
+          notes="$RUNNER_TEMP/release-notes.md"
+
+          # Thank the external contributors of this release. Logins and commit messages are
+          # untrusted data: only valid GitHub logins reach the notes, never an email. A login from a
+          # Co-authored-by trailer counts only with a GitHub noreply address, and a trailer is free
+          # text, so the section is a courtesy, not proof of authorship.
+          # Inside a function called with `||`, errexit is off: every API call checks itself.
+          thanks() {
+            local tags last found logins
+            tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" \
+              --jq '.[].ref | sub("^refs/tags/"; "")') || return 1
+            # Last stable tag before this one. The compare below uses the SHA, because the new
+            # tag may not exist yet (Auto release).
+            last=$(printf '%s\n' "$tags" | grep -E '^v[0-9]+\.[0-9]+(\.[0-9]+)?$' | grep -vxF "$TAG" | sort -V | tail -1 || true)
+            [[ -n "$last" ]] || return 0
+            found=$(gh api --paginate "repos/$GITHUB_REPOSITORY/compare/${last}...${GITHUB_SHA}" \
+              --jq '.commits[] | ((.author.login // empty),
+                    (.commit.message | split("\n")[] | select(test("^co-authored-by:"; "i"))
+                     | capture("<(?:[0-9]+\\+)?(?<login>[A-Za-z0-9-]+)@users\\.noreply\\.github\\.com>") | .login))') || return 1
+            # GitHub login syntax only; this also drops "name[bot]" and anything odd. Then the maintainer.
+            logins=$(printf '%s\n' "$found" | grep -E '^[A-Za-z0-9][A-Za-z0-9-]{0,38}$' | grep -vxiF 'Giack' | sort -fu || true)
+            [[ -n "$logins" ]] || return 0
+            printf '### Thanks\n\nExternal contributors in this release: %s.' \
+              "$(printf '%s\n' "$logins" | sed 's/^/@/' | paste -sd, - | sed 's/,/, /g')"
+          }
+          section=$(thanks) || { echo "::warning::could not work out the contributors; releasing without a thanks section" >&2; section=""; }
+
+          # The body is exactly the thanks section (if any) followed by the generated notes.
+          generated=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
+            -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" --jq .body) || generated=""
+          if [[ -n "$generated" ]]; then
+            { [[ -z "$section" ]] || printf '%s\n\n' "$section"; printf '%s\n' "$generated"; } > "$notes"
+            flags=(--notes-file "$notes")
+          else
+            echo "::warning::could not generate release notes through the API; using gh's own"
+            flags=(--generate-notes)
+          fi
+          flags+=(--title "Wear for Tesla $VERSION_NAME")
+          if [[ "$PRERELEASE" == true ]]; then flags+=(--prerelease); fi
           gh release create "$TAG" "$RUNNER_TEMP/wear-for-tesla-$VERSION_NAME.apk" --target "$GITHUB_SHA" "${flags[@]}"
