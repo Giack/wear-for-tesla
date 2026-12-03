@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Project's own glyph: a stopwatch, marking the "when nearby" hold as a timed arm. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M12,13m-7,0a7,7 0,1 1,14 0a7,7 0,1 1,-14 0M12,9.5V13l2.5,1.8M10,3.5h4M12,3.5V6"
+        android:strokeColor="#F4F4F5"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

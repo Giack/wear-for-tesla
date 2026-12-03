@@ -234,4 +234,30 @@
     <string name="about_licence">Libera e open source con licenza Apache 2.0</string>
     <string name="about_disclaimer">Non affiliata a Tesla, Inc. né a Google LLC.</string>
     <string name="about_trademarks">Tesla è un marchio di Tesla, Inc. Wear OS è un marchio di Google LLC.</string>
+    <!-- Nearby command: one Bluetooth command sent when the car comes into range. -->
+    <string name="nearby_arm">Quando sei vicino</string>
+    <string name="nearby_hold">Tieni premuto per armare</string>
+    <string name="nearby_armed">Armato · %1$s</string>
+    <string name="nearby_cancel">Annulla</string>
+    <string name="nearby_expired">Comando vicino scaduto</string>
+    <string name="nearby_fired">Inviato · %1$s</string>
+    <string name="nearby_failed">Non inviato · %1$s</string>
+    <string name="nearby_unavailable">Questo orologio non può rilevare l\'auto</string>
+    <string name="nearby_no_car">Apri l\'app accanto all\'auto una volta, poi riprova</string>
+    <string name="nearby_channel">Comando vicino</string>
+    <string name="nearby_notification">%1$s quando l\'auto è vicina.</string>
+    <string name="nearby_needs_permission">Consenti notifiche e accesso all\'auto, poi riprova</string>
+    <string name="nearby_first_near_car">La prima volta, arma accanto all\'auto</string>
+    <string name="nearby_now">Subito</string>
+    <string name="nearby_arm_description">%1$s quando sei vicino</string>
+    <string name="nearby_cancel_description">Annulla il comando armato</string>
+    <string name="nearby_armed_left">Armato · %1$s · %2$d&#160;min</string>
+    <string name="nearby_armed_window">Armato per %1$d&#160;min · %2$s</string>
+    <string name="nearby_failed_arm">Non è stato possibile armare. Riprova</string>
+    <string name="nearby_unavailable_now">Non disponibile ora</string>
+    <string name="nearby_replaces">Sostituisce il comando armato</string>
+    <string name="nearby_expired_command">Scaduto · %1$s</string>
+    <string name="nearby_channel_armed">Comando vicino armato</string>
+    <string name="nearby_range_note">Parte nel raggio Bluetooth</string>
+    <string name="nearby_hold_caption">Vicino</string>
 </resources>

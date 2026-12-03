@@ -2,6 +2,14 @@ package dev.giack.teslawear.ui
 
 import android.app.Application
 import androidx.compose.foundation.background
+import kotlinx.coroutines.delay
+import dev.giack.teslawear.core.Snapshot
+import androidx.wear.compose.material3.IconButtonDefaults
+import androidx.wear.compose.material3.FilledTonalIconButton
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.produceState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -34,7 +43,11 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.TextButton
 import dev.giack.teslawear.R
+import dev.giack.teslawear.confirm.ConfirmActivity
+import dev.giack.teslawear.core.Armed
 import dev.giack.teslawear.core.Channel
+import dev.giack.teslawear.core.NearbyCommands
+import dev.giack.teslawear.core.isNearbySafe
 import dev.giack.teslawear.core.QuickAction
 import dev.giack.teslawear.core.RefreshTrigger
 import dev.giack.teslawear.core.RouteOutcome
@@ -86,6 +99,11 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun send(action: QuickAction) = viewModelScope.launch { controller.send(action); graph.notifySurfaces() }
     fun adjustTemp(delta: Float) = controller.adjustTemp(delta)
     fun refreshNow() = viewModelScope.launch { controller.refreshNow(); graph.notifySurfaces() }
+
+    /** The command armed for when the car is near, if any. */
+    val nearbyArmed: StateFlow<Armed?> get() = graph.nearby.store.state
+    val nearbySupported: Boolean get() = graph.nearby.supported()
+    fun cancelNearby() = graph.nearby.cancel()
 }
 
 @Composable
@@ -136,6 +154,7 @@ fun HomeScreen(vm: HomeViewModel, onOpenSetup: () -> Unit) {
                 }
             }
             item { ActionGrid(listOf(QuickAction.LOCK, QuickAction.FRUNK, QuickAction.TRUNK), s, ui.busy, vm, ::label) }
+            if (vm.nearbySupported) item { NearbySection(vm, s, now) }
             item { ClimateSection(s, ui.pendingTemp, ui.busy, vm) }
             item { ActionGrid(listOf(QuickAction.CHARGE_PORT, QuickAction.WINDOWS), s, ui.busy, vm, ::label) }
             item { ActionGrid(listOf(QuickAction.LIGHTS, QuickAction.HORN), s, ui.busy, vm, ::label) }
@@ -191,6 +210,69 @@ private fun ActionGrid(
         }
     }
 }
+
+/**
+ * "When nearby": opens the confirmation in arm mode for frunk, trunk and lock (when it would lock), and
+ * shows the armed command with the minutes left and a one-tap cancel.
+ */
+@Composable
+private fun NearbySection(vm: HomeViewModel, s: Snapshot?, now: Long) {
+    val context = LocalContext.current
+    val armed by vm.nearbyArmed.collectAsState()
+    // A clock that ticks only while something is armed and this screen is shown: the chip counts down
+    // and goes away at the deadline. Nothing runs in the background for it.
+    val clock by produceState(System.currentTimeMillis(), armed) {
+        while (true) {
+            value = System.currentTimeMillis()
+            val deadline = armed?.deadlineMs ?: break
+            if (value > deadline) break
+            delay(minOf(TICK_MS, deadline - value + 1))
+        }
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 8.dp)) {
+        val current = armed?.takeIf { clock <= it.deadlineMs }
+        val command = current?.let { NearbyCommands.command(it.code) }
+        if (current != null && command != null) {
+            Text(
+                stringResource(R.string.nearby_armed_left, commandText(command).string(), current.minutesLeft(clock)),
+                fontSize = 12.sp, color = TeslaColors.Ink, textAlign = TextAlign.Center, maxLines = 2,
+                modifier = Modifier.fillMaxWidth(0.8f).background(TeslaColors.Accent, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+            val cancelDescription = stringResource(R.string.nearby_cancel_description)
+            TextButton(
+                onClick = { vm.cancelNearby() },
+                modifier = Modifier.padding(top = 2.dp).height(48.dp).semantics { contentDescription = cancelDescription },
+            ) {
+                Text(stringResource(R.string.nearby_cancel), fontSize = 13.sp, maxLines = 1, color = TeslaColors.Red)
+            }
+        }
+        Text(stringResource(R.string.nearby_arm), fontSize = 11.sp, color = TeslaColors.Muted)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+            listOf(QuickAction.FRUNK, QuickAction.TRUNK, QuickAction.LOCK).forEach { a ->
+                val resolved = ToggleResolver.resolve(a, s, now).command
+                if (!resolved.isNearbySafe()) return@forEach
+                val description = stringResource(R.string.nearby_arm_description, commandText(resolved).string())
+                // The same stopwatch badge as the arm hold on the confirmation screen.
+                Box {
+                    FilledTonalIconButton(
+                        onClick = { context.startActivity(ConfirmActivity.intent(context, a, arm = true)) },
+                        modifier = Modifier.size(48.dp).semantics { this.contentDescription = description },
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = TeslaColors.Chip),
+                    ) {
+                        Image(painterResource(iconFor(a, s)), contentDescription = null, modifier = Modifier.size(22.dp))
+                    }
+                    Image(
+                        painterResource(R.drawable.ic_timer), contentDescription = null,
+                        modifier = Modifier.align(Alignment.TopEnd).size(16.dp).background(TeslaColors.Accent, CircleShape).padding(2.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private const val TICK_MS = 15_000L
 
 @Composable
 private fun BatteryBar(pct: Int?) {

@@ -30,6 +30,7 @@ import dev.giack.teslawear.data.PrefsUsageStore
 import dev.giack.teslawear.data.PrefsVehicleKeyPins
 import dev.giack.teslawear.data.SecretsStore
 import dev.giack.teslawear.diag.Diag
+import dev.giack.teslawear.nearby.NearbyArming
 import dev.giack.teslawear.protocol.CommandExecutor
 import dev.giack.teslawear.render.carImages
 import dev.giack.teslawear.complication.ComplicationUpdates
@@ -74,6 +75,9 @@ class AppGraph(private val context: Context) {
 
     private var provisioned: Provisioned? = null
 
+    /** The command armed for when the car is near (Bluetooth only). Off until the user arms one. */
+    val nearby: NearbyArming by lazy { NearbyArming(context, this) }
+
     /**
      * The car the watch drives, once its VIN is known (Bluetooth signatures include it); null before.
      * Installs provisioned by `setup.sh push-watch` are migrated to the Setup state first.
@@ -101,7 +105,7 @@ class AppGraph(private val context: Context) {
 
     /**
      * Forgets the car: Setup state, the watch's BLE key, imported secrets, Fleet tokens, sessions, vehicle
-     * key pins and the last snapshot. The key stays listed in the car until removed there (Controlli → Blocchi).
+     * key pins, the armed nearby command with its association, and the last snapshot. The key stays listed in the car until removed there (Controlli → Blocchi).
      */
     suspend fun removeCar() {
         secretsStore.forgetAll()
@@ -110,6 +114,7 @@ class AppGraph(private val context: Context) {
         KeystoreEcdhKey.delete()
         listOf("ble", "ble_keystore", "cloud").forEach { PrefsSessionCache(context, it).clear() }
         PrefsVehicleKeyPins(context).clear()
+        nearby.forget()
         AndroidBleLink.forgetKnownCar(context)
         snapshots.clear()
         setup.removeCar()

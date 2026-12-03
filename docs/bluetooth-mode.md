@@ -59,9 +59,10 @@ You can check the new key on the car's screen under **Controls → Locks**.
 - The home screen shows lock state, doors, trunk, frunk, battery and climate whenever the car is within Bluetooth range (a few metres to a few tens of metres).
 - Commands work the same way. Hold the button until the ring fills to confirm. That covers lock, climate, sentry, frunk, trunk, charge port, start and stop charging, windows, lights and horn.
 - When the car is out of range the app says **"Car out of Bluetooth range"**.
+- **When nearby** arms one command (open frunk, open or close trunk, lock) to be sent with the same BLE key the next time the car is in range. It needs no second pairing. See [When nearby](nearby.md).
 - **Unlatch driver door** is on the same screen and uses the same hold. The Bluetooth key is a driver key, and the car refuses that command for the role, so the button says it needs [Fleet mode](fleet-mode.md). With Fleet mode on, the command goes through the Fleet API.
 - Add the **Tile** from the watch's tile list. It starts with lock, climate, frunk and the charge port. **Settings → Tile commands** picks up to four commands and their order. The [Tile](tile.md) page is the detail. From the watch face editor, add **Car battery**, **Car climate**, **Lock status**, **Lock**, **Climate** or **Sentry**. The [Complications](complications.md) page is the detail.
 
 ## Removing the car
 
-**Settings → Remove car** (tap twice to confirm) deletes the BLE key, the car and anything imported for Fleet mode from the watch. To remove the key from the car too, delete it on the car's screen under **Controls → Locks**.
+**Settings → Remove car** (tap twice to confirm) deletes the BLE key, the car and anything imported for Fleet mode from the watch. It also clears an armed **When nearby** command and the system's consent to watch for the car. To remove the key from the car too, delete it on the car's screen under **Controls → Locks**.

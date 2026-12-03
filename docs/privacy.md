@@ -6,6 +6,7 @@ Wear for Tesla has no server, no account, no analytics and no advertising. Nothi
 
 - The **BLE key** is created in the watch's Android Keystore and never leaves it.
 - The **VIN**, the car profile, the car's Bluetooth address (for the background check) and the last known state of the car are stored in the app's private storage.
+- A command armed with **When nearby** and its deadline are stored on the watch. It is sent only over Bluetooth, and Wear OS stops watching for the car once it is sent, cancelled or expired. No new server is involved; the car's Bluetooth address is the one already kept for the background check.
 - In Fleet mode, the **Cloud key**, the Developer app credentials and your Tesla sign-in tokens are also stored in the app's private storage. **Turn off Fleet mode** deletes them; **Remove car** deletes everything.
 
 ## Who the app talks to

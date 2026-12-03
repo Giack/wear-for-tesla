@@ -38,6 +38,7 @@ nav:
   - Free alternatives: alternatives.md
   - Bluetooth mode: bluetooth-mode.md
   - Tile: tile.md
+  - When nearby: nearby.md
   - Complications: complications.md
   - Fleet mode: fleet-mode.md
   - Fleet API budget: budget.md

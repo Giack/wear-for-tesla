@@ -3,6 +3,7 @@ package dev.giack.teslawear.ui
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -42,6 +43,8 @@ fun HoldToConfirmButton(
     active: Boolean,
     size: Dp = 46.dp,
     enabled: Boolean = true,
+    /** Secondary style: an outline instead of a filled disc, for a hold that sits next to the main one. */
+    outlined: Boolean = false,
     onConfirmed: () -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
@@ -81,7 +84,11 @@ fun HoldToConfirmButton(
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(size).background(if (active) TeslaColors.Accent else TeslaColors.Chip, CircleShape),
+            if (outlined) {
+                Modifier.size(size).border(2.dp, TeslaColors.Accent, CircleShape)
+            } else {
+                Modifier.size(size).background(if (active) TeslaColors.Accent else TeslaColors.Chip, CircleShape)
+            },
         )
         // Fill rising from the bottom while held, so progress is obvious even under the finger.
         Canvas(Modifier.size(size).clip(CircleShape)) {
