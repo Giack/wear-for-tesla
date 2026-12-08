@@ -8,6 +8,7 @@ import android.graphics.drawable.Icon
 import androidx.annotation.StringRes
 import androidx.wear.watchface.complications.data.ComplicationData
 import androidx.wear.watchface.complications.data.ComplicationType
+import androidx.wear.watchface.complications.data.LongTextComplicationData
 import androidx.wear.watchface.complications.data.MonochromaticImage
 import androidx.wear.watchface.complications.data.MonochromaticImageComplicationData
 import androidx.wear.watchface.complications.data.PlainComplicationText
@@ -85,27 +86,47 @@ private fun ComplicationTap.requestCode(): Int = when (this) {
 private fun preview(locked: Boolean? = null, climateOn: Boolean? = null, sentryOn: Boolean? = null, insideTempC: Float? = null) =
     Snapshot(locked = locked, climateOn = climateOn, sentryOn = sentryOn, insideTempC = insideTempC, updatedAtMs = 0, channel = Channel.BLE)
 
-/** Battery: ranged value 0–100 with "78%"; tap opens the app. Push-updated only. */
+/**
+ * Battery: a 0–100 ring with the percentage, a short percentage, and a long line with range,
+ * charging and the age of the saved reading. The age is a time-difference text, so the face
+ * advances it without asking for another snapshot. Push-updated only.
+ */
 class BatteryComplicationService : SuspendingComplicationDataSourceService() {
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? =
         build(request.complicationType, readComplicationSnapshot(applicationContext.graph.snapshots))
 
     override fun getPreviewData(type: ComplicationType): ComplicationData? =
-        build(type, Snapshot(batteryPct = 78, rangeKm = 312, updatedAtMs = 0, channel = Channel.BLE))
+        build(
+            type,
+            Snapshot(
+                batteryPct = 78,
+                rangeKm = 320,
+                updatedAtMs = System.currentTimeMillis(),
+                channel = Channel.BLE,
+            ),
+        )
 
     private fun build(type: ComplicationType, s: Snapshot?): ComplicationData? {
         val c = batteryContent(s)
         val tap = pendingTap(this, complicationTap(ComplicationSlot.BATTERY), 0)
-        val description = text(getString(R.string.complication_battery_description, c.text))
+        val longLine = c.longText.resolve(resources)
+        val description = text(getString(R.string.complication_battery_description, longLine))
+        // Car glyph tells it apart from the watch's own battery complication.
+        val image = icon(this, R.drawable.ic_car)
         return when (type) {
             ComplicationType.RANGED_VALUE -> RangedValueComplicationData.Builder(c.value, 0f, 100f, description)
                 .setText(text(c.text))
-                // Car glyph tells it apart from the watch's own battery complication.
-                .setMonochromaticImage(icon(this, R.drawable.ic_car))
+                .setTitle(c.title?.let { text(it.resolve(resources)) })
+                .setMonochromaticImage(image)
                 .setTapAction(tap)
                 .build()
             ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(text(c.text), description)
-                .setMonochromaticImage(icon(this, R.drawable.ic_car))
+                .setMonochromaticImage(image)
+                .setTapAction(tap)
+                .build()
+            ComplicationType.LONG_TEXT -> LongTextComplicationData.Builder(text(longLine), description)
+                .setTitle(c.updatedAtMs?.let(::batteryDataAgeText))
+                .setMonochromaticImage(image)
                 .setTapAction(tap)
                 .build()
             else -> null

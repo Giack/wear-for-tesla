@@ -1,15 +1,36 @@
 package dev.giack.teslawear.complication
 
 import androidx.annotation.DrawableRes
+import androidx.wear.watchface.complications.data.CountUpTimeReference
+import androidx.wear.watchface.complications.data.TimeDifferenceComplicationText
+import androidx.wear.watchface.complications.data.TimeDifferenceStyle
 import dev.giack.teslawear.R
+import dev.giack.teslawear.core.Age
 import dev.giack.teslawear.core.COMPLICATION_COMMANDS
 import dev.giack.teslawear.core.QuickAction
 import dev.giack.teslawear.core.Snapshot
 import dev.giack.teslawear.ui.UiText
 import dev.giack.teslawear.ui.text
+import java.time.Instant
+import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
-data class BatteryContent(val value: Float, val text: String)
+/**
+ * What the car-battery complication draws from the stored snapshot.
+ * [text] is the percentage on the ring and in a short slot. [title] is the range, or a lightning
+ * mark while the car is charging. [longText] joins the percentage, the range when it is known, and
+ * a charging label. [updatedAtMs] is the instant the long slot's age counts up from; null means a
+ * dash and no age.
+ */
+data class BatteryContent(
+    val value: Float,
+    val text: String,
+    val rangeKm: Int?,
+    val charging: Boolean,
+    val title: UiText?,
+    val longText: UiText,
+    val updatedAtMs: Long?,
+)
 
 data class ClimateContent(val text: UiText, val on: Boolean?)
 
@@ -61,10 +82,67 @@ fun glyphDrawable(glyph: StatusGlyph): Int = when (glyph) {
 }
 
 fun batteryContent(s: Snapshot?): BatteryContent {
-    val pct = s?.batteryPct ?: return BatteryContent(0f, "--")
-    // Percentage only: watch-face slots are too small for the range as well.
-    return BatteryContent(pct.toFloat(), "$pct%")
+    val pct = s?.batteryPct ?: return BatteryContent(
+        value = 0f,
+        text = NO_DATA,
+        rangeKm = null,
+        charging = false,
+        title = null,
+        longText = UiText.Raw(NO_DATA),
+        updatedAtMs = null,
+    )
+    val charging = s.charging == true
+    val rangeKm = s.rangeKm
+    val percent = "$pct%"
+    return BatteryContent(
+        value = pct.toFloat(),
+        text = percent,
+        rangeKm = rangeKm,
+        charging = charging,
+        title = batteryTitle(charging, rangeKm),
+        longText = batteryLongText(percent, rangeKm, charging),
+        updatedAtMs = s.updatedAtMs,
+    )
 }
+
+/** Range in the ring's title, or a lightning mark while charging. The mark replaces the range. */
+private fun batteryTitle(charging: Boolean, rangeKm: Int?): UiText? = when {
+    charging -> CHARGING_MARK
+    rangeKm != null -> text(R.string.complication_battery_range_km, rangeKm)
+    else -> null
+}
+
+/** "78% · 320 km", and a charging label on the end while the car is charging. */
+private fun batteryLongText(percent: String, rangeKm: Int?, charging: Boolean): UiText {
+    val parts = buildList {
+        add(UiText.Raw(percent))
+        if (rangeKm != null) add(text(R.string.complication_battery_range_km, rangeKm))
+        if (charging) add(text(R.string.complication_battery_charging))
+    }
+    return if (parts.size == 1) parts.single() else UiText.Joined(parts, " · ")
+}
+
+/**
+ * Age of the saved reading, in the same steps as the rest of the app.
+ * The long slot does not draw this string: it counts up from [updatedAtMs] with
+ * [batteryDataAgeText], so the face advances without a new snapshot read.
+ */
+fun batteryDataAge(updatedAtMs: Long, nowMs: Long): Age = Age.of(updatedAtMs, nowMs)
+
+/** Time since [updatedAtMs]. The watch face redraws it; the provider is not called again. */
+fun batteryDataAgeText(updatedAtMs: Long): TimeDifferenceComplicationText =
+    TimeDifferenceComplicationText.Builder(
+        TimeDifferenceStyle.SHORT_SINGLE_UNIT,
+        CountUpTimeReference(Instant.ofEpochMilli(updatedAtMs)),
+    )
+        .setMinimumTimeUnit(TimeUnit.MINUTES)
+        .setDisplayAsNow(true)
+        .build()
+
+private const val NO_DATA = "--"
+
+/** Shown in the ring title instead of the range while the car is charging. */
+private val CHARGING_MARK = UiText.Raw("\u26A1")
 
 fun climateContent(s: Snapshot?): ClimateContent {
     // Asleep data is from before the car slept, so a temperature here would be a claim we cannot make.

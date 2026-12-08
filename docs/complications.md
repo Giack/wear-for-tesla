@@ -2,13 +2,13 @@
 
 Watch-face complications show the car without opening the app. Add them from the watch face editor. They are separate from the [Tile](tile.md).
 
-Short text and icon slots are both offered. Those are the slots the usual watch faces accept.
+The battery complication can fill a ring, a short text slot or a long text slot. The others offer short text and an icon. Those are the slots the usual watch faces accept.
 
 ## What you can add
 
 | Complication | What it shows | Tap |
 |---|---|---|
-| **Car battery** | Charge, as a percentage | Opens the app |
+| **Car battery** | The charge as a percentage, the range in km, and a charging mark while the car is charging | Opens the app |
 | **Car climate** | Cabin temperature when climate is on, otherwise off | Hold to confirm climate |
 | **Lock status** | Locked or unlocked, with a lock icon | Opens the app |
 | **Lock** | Locked or unlocked | Hold to confirm lock or unlock |
@@ -19,11 +19,23 @@ Short text and icon slots are both offered. Those are the slots the usual watch 
 
 ![Utility watch face with Sentry, lock status and climate](assets/screens/complications.png)
 
+## Car battery
+
+A ring slot shows the percentage on a 0–100 arc. The title is the range, for example 320 km. While the car is charging, that title is a lightning mark instead of the range.
+
+A short text slot shows the percentage.
+
+A long text slot shows the percentage and the range together, for example 78% · 320 km. While the car is charging it adds Charging. The same slot shows how old that reading is. The age moves forward on the watch. The complication does not ask the car again just to update it.
+
+With no saved reading the slot shows a dash.
+
+![Car battery on a watch face: 78% and 320 km](assets/screens/complication-battery.png)
+
 ## No data, or the car is asleep
 
 A dash means the watch is not claiming a state. That is what you see before the first reading, when a field was never reported, and when the car is asleep. Lock, climate and sentry from before the car fell asleep stay hidden: that reading can be wrong, and a complication will not show it as current. The icon is a dash as well, not a closed lock, a fan or a shield.
 
-The battery percentage stays. That figure is the last charge the watch recorded, and it does not flip while the car sleeps the way the lock can.
+The battery complication keeps the last charge, range and charging state the watch recorded. Those figures do not flip while the car sleeps the way the lock can. The long slot shows how old they are.
 
 A command complication still opens hold to confirm when the face shows a dash. The confirmation screen says the state is unknown. Nothing is sent until the ring fills.
 

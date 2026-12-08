@@ -122,6 +122,9 @@
     <string name="complication_unlocked">Abierto</string>
     <string name="complication_no_data">Sin datos</string>
     <string name="complication_asleep">Dormido</string>
+    <!-- Car battery complication: range and charging. Keep this block together. -->
+    <string name="complication_battery_range_km">%1$d km</string>
+    <string name="complication_battery_charging">Cargando</string>
 
     <!-- Car profile -->
     <string name="profile_model">Modelo: %1$s</string>
