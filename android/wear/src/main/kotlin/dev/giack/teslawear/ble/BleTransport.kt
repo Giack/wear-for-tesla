@@ -21,8 +21,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.cancellation.CancellationException
 import java.util.UUID
 
 /** GATT link to the car: write-with-response chunks out, indications/notifications in. */
@@ -44,6 +46,35 @@ class BleTransport(private val context: Context, private val deviceProvider: sus
         private set
 
     val isConnected: Boolean get() = gatt != null && ready?.isCompleted == true
+
+    /**
+     * Opens the link when [deviceProvider] returns a device, and leaves it open. False when it does not,
+     * within [timeoutMs]. A nearby presence check uses this on the remembered address: no scan, no wake.
+     */
+    suspend fun tryConnect(timeoutMs: Long): Boolean = mutex.withLock {
+        if (isConnected) return@withLock true
+        val device = deviceProvider() ?: return@withLock false
+        Diag.i("BLE connecting")
+        val deferred = CompletableDeferred<Unit>().also { ready = it }
+        reassembler.reset()
+        gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
+        try {
+            withTimeout(timeoutMs) { deferred.await() }
+            Diag.i("BLE ready (block $blockLen B)")
+            true
+        } catch (e: TimeoutCancellationException) {
+            Diag.w("BLE connect failed: ${e.javaClass.simpleName}")
+            close()
+            false
+        } catch (e: CancellationException) {
+            close()
+            throw e
+        } catch (e: Exception) {
+            Diag.w("BLE connect failed: ${e.javaClass.simpleName}")
+            close()
+            false
+        }
+    }
 
     override suspend fun send(message: RoutableMessage, timeoutMs: Long): RoutableMessage = mutex.withLock {
         lastUseMs = System.currentTimeMillis()

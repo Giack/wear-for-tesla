@@ -85,6 +85,7 @@ class ConfirmController(
         val result = arm(cmd)
         val (phase, message) = when (result) {
             is ArmResult.Armed -> Phase.DONE to text(R.string.nearby_armed_window, result.armed.minutesLeft(nowMs()), label)
+            is ArmResult.ArmedUnconfirmed -> Phase.DONE to text(R.string.nearby_unchecked, label)
             is ArmResult.Fired -> when ((result.outcome as? DispatchOutcome.Sent)?.result) {
                 SendResult.SENT -> Phase.DONE to text(R.string.nearby_fired, label)
                 SendResult.NOT_SENT -> Phase.ERROR to text(R.string.nearby_failed, label)

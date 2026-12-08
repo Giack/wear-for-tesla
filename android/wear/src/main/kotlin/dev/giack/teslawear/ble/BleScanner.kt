@@ -38,25 +38,41 @@ class BleScanner(private val context: Context, private val budget: ScanBudget = 
     fun permissionsOk(): Boolean =
         requiredPermissions.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
-    suspend fun find(localName: String, timeoutMs: Long): BluetoothDevice? = scan(localName, timeoutMs).first
+    suspend fun find(localName: String, timeoutMs: Long): BluetoothDevice? =
+        (look(localName, timeoutMs) as? Look.Found)?.device
+
+    /** One scan. [Look.NotScanned] is a skipped scan, not a car that is away. */
+    suspend fun look(localName: String, timeoutMs: Long): Look = scan(localName, timeoutMs).first
+
+    /** How a presence check of [timeoutMs] should spend the shared scan budget. Does not scan. */
+    fun planProbe(timeoutMs: Long, scanCapMs: Long): ProbePlan = budget.planProbe(timeoutMs, scanCapMs)
 
     /** Full-length scan for the diagnostics; also returns the car if it was seen. */
-    suspend fun diagnose(localName: String, timeoutMs: Long): Pair<BluetoothDevice?, ScanReport> =
-        scan(localName, timeoutMs, stopOnMatch = false)
+    suspend fun diagnose(localName: String, timeoutMs: Long): Pair<BluetoothDevice?, ScanReport> {
+        val (look, report) = scan(localName, timeoutMs, stopOnMatch = false)
+        return (look as? Look.Found)?.device to report
+    }
+
+    /** What [look] found. [NotScanned.retryAfterMs] is when one more scan can start, if it can. */
+    sealed interface Look {
+        data class Found(val device: BluetoothDevice) : Look
+        data object Absent : Look
+        data class NotScanned(val retryAfterMs: Long?) : Look
+    }
 
     @SuppressLint("MissingPermission")
-    private suspend fun scan(localName: String, timeoutMs: Long, stopOnMatch: Boolean = true): Pair<BluetoothDevice?, ScanReport> {
+    private suspend fun scan(localName: String, timeoutMs: Long, stopOnMatch: Boolean = true): Pair<Look, ScanReport> {
         val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
         val locationOn = context.getSystemService(LocationManager::class.java)?.isLocationEnabled == true
         val perms = permissionsOk()
         val btOn = adapter?.isEnabled == true
         val scanner = adapter?.takeIf { perms && btOn }?.bluetoothLeScanner ?: run {
             Diag.w("BLE scan not started: permissions=$perms bluetooth=$btOn")
-            return null to ScanReport(perms, btOn, locationOn, 0, emptySet(), false)
+            return Look.NotScanned(null) to ScanReport(perms, btOn, locationOn, 0, emptySet(), false)
         }
         val wait = budget.reserve(timeoutMs) ?: run {
             Diag.w("BLE scan skipped: Android allows 5 scans per 30 s")
-            return null to ScanReport(perms, btOn, locationOn, 0, emptySet(), false)
+            return Look.NotScanned(budget.retryAfterMs().takeIf { it > 0 }) to ScanReport(perms, btOn, locationOn, 0, emptySet(), false)
         }
         if (wait > 0) {
             Diag.i("BLE scan waits $wait ms for Android's scan limit")
@@ -87,6 +103,7 @@ class BleScanner(private val context: Context, private val budget: ScanBudget = 
             runCatching { scanner.stopScan(callback) }
         }
         Diag.i("BLE scan ${scanMs / 1000.0} s for $localName: ${seen.size} devices, tesla=$teslaNames, found=${device != null}")
-        return device to ScanReport(perms, btOn, locationOn, seen.size, teslaNames, device != null)
+        val look = if (device != null) Look.Found(device) else Look.Absent
+        return look to ScanReport(perms, btOn, locationOn, seen.size, teslaNames, device != null)
     }
 }

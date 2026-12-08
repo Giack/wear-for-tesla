@@ -31,6 +31,7 @@ import dev.giack.teslawear.data.PrefsVehicleKeyPins
 import dev.giack.teslawear.data.SecretsStore
 import dev.giack.teslawear.diag.Diag
 import dev.giack.teslawear.nearby.NearbyArming
+import kotlinx.coroutines.launch
 import dev.giack.teslawear.protocol.CommandExecutor
 import dev.giack.teslawear.render.carImages
 import dev.giack.teslawear.complication.ComplicationUpdates
@@ -49,6 +50,8 @@ class TeslaApp : Application() {
         graph.surfaceUpdaters += { ctx -> ComplicationUpdates.requestAll(ctx) }
         graph.onSnapshotSaved = { graph.notifySurfaces() }
         BackgroundRefreshWorker.schedule(this)
+        // A send that died with the process is reported here, and is not sent again.
+        graph.appScope.launch { graph.nearby.recover() }
     }
 }
 

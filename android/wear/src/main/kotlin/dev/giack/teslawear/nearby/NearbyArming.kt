@@ -27,12 +27,14 @@ import dev.giack.teslawear.ble.AndroidBleLink
 import dev.giack.teslawear.core.ArmResult
 import dev.giack.teslawear.core.Armed
 import dev.giack.teslawear.core.Association
+import dev.giack.teslawear.core.BleRange
 import dev.giack.teslawear.core.DispatchOutcome
 import dev.giack.teslawear.core.NearbyArm
 import dev.giack.teslawear.core.NearbyCommands
 import dev.giack.teslawear.core.NearbyController
 import dev.giack.teslawear.core.NearbyDispatch
 import dev.giack.teslawear.core.NearbyPlatform
+import dev.giack.teslawear.core.RangeReading
 import dev.giack.teslawear.core.SendResult
 import dev.giack.teslawear.core.stateCode
 import dev.giack.teslawear.diag.Diag
@@ -43,11 +45,15 @@ import dev.giack.teslawear.ui.commandText
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.TimeUnit
+
+/** Gap between certain failures. Not applied before the first try. */
+private const val RETRY_PAUSE_MS = 1_000L
 
 /** What only a screen can do while arming: the two system dialogs. */
 interface NearbyHost {
@@ -59,7 +65,8 @@ interface NearbyHost {
 
 /**
  * The watch side of the nearby command. The system watches for the car's remembered Bluetooth address
- * (companion device presence), so the app neither scans nor keeps the radio on while it waits.
+ * (companion device presence). While it waits, the app does not scan and does not keep the radio on:
+ * one check when arming, and at most one follow-up when that check could not run.
  */
 class NearbyArming(private val context: Context, private val graph: AppGraph) {
     val store = NearbyCommandStore(context)
@@ -71,7 +78,11 @@ class NearbyArming(private val context: Context, private val graph: AppGraph) {
     fun supported(): Boolean = context.packageManager.hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP)
 
     private fun controller(host: NearbyHost?, scope: CoroutineScope = graph.appScope) =
-        NearbyController(arm, NearbyDispatch(radio::send), AndroidNearbyPlatform(context, graph, host, scope))
+        NearbyController(
+            arm,
+            NearbyDispatch(radio::send, clock = System::currentTimeMillis, pause = { delay(RETRY_PAUSE_MS) }),
+            AndroidNearbyPlatform(context, graph, host, scope),
+        )
 
     /** After the hold: arms [cmd], or sends it at once if the car is already in range. */
     suspend fun arm(cmd: VehicleCommand, host: NearbyHost): ArmResult {
@@ -87,6 +98,15 @@ class NearbyArming(private val context: Context, private val graph: AppGraph) {
      */
     suspend fun onCarAppeared(associationId: Int) =
         presence.withLock { controller(null).onCarAppeared(associationId, System.currentTimeMillis()) }
+
+    /** The car left Bluetooth range. Does not send. */
+    fun onCarLeft(associationId: Int) = controller(null).onCarLeft(associationId, System.currentTimeMillis())
+
+    /** The one follow-up check, after a probe that could not run at arming. */
+    suspend fun onRecheck() = presence.withLock { controller(null).onRecheck(System.currentTimeMillis()) }
+
+    /** A process start: report a send that died in flight, or continue a certain failure that may still run. */
+    suspend fun recover() = presence.withLock { controller(null).recover(System.currentTimeMillis()) }
 
     fun onExpiryDue() = controller(null).onExpiryDue(System.currentTimeMillis())
 
@@ -121,9 +141,13 @@ private class AndroidNearbyPlatform(
         context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED ||
             host?.requestNotifications() == true
 
-    /** The single foreground probe: a short scan within the shared scan budget, or nothing if it is spent. */
-    override suspend fun carInRange(): Boolean =
-        runCatching { graph.provisioned()?.bleLink?.isReachable(PROBE_MS) == true }.getOrDefault(false)
+    /**
+     * One check. A skipped scan is [BleRange.UNCHECKED], not "the car is away", so an already-near car
+     * is not armed in silence. A failure of the check is the same: say so.
+     */
+    override suspend fun probe(): RangeReading =
+        runCatching { graph.provisioned()?.bleLink?.presence(PROBE_MS) ?: RangeReading(BleRange.UNCHECKED, null) }
+            .getOrDefault(RangeReading(BleRange.UNCHECKED, null))
 
     private fun association(): AssociationInfo? {
         val mac = address ?: return null
@@ -220,14 +244,19 @@ private class AndroidNearbyPlatform(
         context, 0, Intent(context, NearbyCancelReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    override fun showArmed(armed: Armed) {
+    override fun showArmed(armed: Armed) = showArmedNotification(armed, unchecked = false)
+
+    override fun showRangeUnchecked(armed: Armed) = showArmedNotification(armed, unchecked = true)
+
+    private fun showArmedNotification(armed: Armed, unchecked: Boolean) {
         channels()
         val label = label(armed.code)
         val remaining = (armed.deadlineMs - System.currentTimeMillis()).coerceAtLeast(0)
+        val body = if (unchecked) context.getString(R.string.nearby_unchecked_hint) else context.getString(R.string.nearby_notification, label)
         val notification = Notification.Builder(context, CHANNEL_ARMED)
             .setSmallIcon(R.drawable.ic_car)
             .setContentTitle(context.getString(R.string.nearby_armed, label))
-            .setContentText(context.getString(R.string.nearby_notification, label))
+            .setContentText(body)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             // The time left, counted down by the system; the notification goes away at the deadline.
@@ -281,12 +310,23 @@ private class AndroidNearbyPlatform(
         WorkManager.getInstance(context).cancelUniqueWork(EXPIRY_WORK)
     }
 
+    override fun scheduleRecheck(delayMs: Long) {
+        val request = OneTimeWorkRequestBuilder<NearbyRecheckWorker>().setInitialDelay(delayMs, TimeUnit.MILLISECONDS).build()
+        WorkManager.getInstance(context).enqueueUniqueWork(RECHECK_WORK, ExistingWorkPolicy.REPLACE, request)
+    }
+
+    override fun cancelRecheck() {
+        WorkManager.getInstance(context).cancelUniqueWork(RECHECK_WORK)
+    }
+
     private companion object {
         const val CHANNEL_RESULT = "nearby_command"
         const val CHANNEL_ARMED = "nearby_armed"
         const val NOTIFICATION_ID = 7301
         const val EXPIRY_WORK = "nearby-expiry"
-        const val PROBE_MS = 3_000L
+        const val RECHECK_WORK = "nearby-recheck"
+        /** One check at arming. Long enough to wait out a short scan-budget pause and still look. */
+        const val PROBE_MS = NearbyArm.APPEAR_LATENCY_MS
         const val ASSOCIATE_TIMEOUT_MS = 90_000L
         /** The job runs after the deadline, never on it, so it always finds the arm due. */
         const val EXPIRY_SLACK_MS = 5_000L
@@ -298,6 +338,14 @@ private class AndroidNearbyPlatform(
 class NearbyExpiryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         applicationContext.graph.nearby.onExpiryDue()
+        return Result.success()
+    }
+}
+
+/** The single follow-up presence check. It does not schedule another one. */
+class NearbyRecheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        applicationContext.graph.nearby.onRecheck()
         return Result.success()
     }
 }

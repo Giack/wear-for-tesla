@@ -36,6 +36,9 @@ class NearbyCommandTest {
         val arm = NearbyArm(MemoryNearbyStore())
         assertTrue(arm.arm("frunk", t0))
         assertEquals(Detection.Fire("frunk"), arm.onDetected(t0 + window - 1))
+        // A second report while that send is in flight does not send again.
+        assertEquals(Detection.Idle, arm.onDetected(t0 + window - 1))
+        assertEquals(AttemptEnd.Done(SendResult.SENT), arm.finish(SendResult.SENT, t0 + window - 1))
         assertEquals(Detection.Idle, arm.onDetected(t0 + window - 1))
         assertNull(arm.armed)
     }
@@ -80,7 +83,9 @@ class NearbyCommandTest {
     @Test fun theArmedStateSurvivesAProcessRestart() {
         val store = MemoryNearbyStore()
         NearbyArm(store).arm("trunk-off", t0)
-        assertEquals(Detection.Fire("trunk-off"), NearbyArm(store).onDetected(t0 + 1))
+        val restarted = NearbyArm(store)
+        assertEquals(Detection.Fire("trunk-off"), restarted.onDetected(t0 + 1))
+        assertEquals(AttemptEnd.Done(SendResult.SENT), restarted.finish(SendResult.SENT, t0 + 1))
         assertEquals(Detection.Idle, NearbyArm(store).onDetected(t0 + 2))
     }
 
@@ -129,6 +134,7 @@ class NearbyCommandTest {
             store.racing = false
             assertEquals(results.toString(), 1, results.count { it is Detection.Fire || it is Armed })
             assertEquals(results.toString(), 0, results.count { it is Detection.Expired })
+            results.filterIsInstance<Detection.Fire>().forEach { arm.finish(SendResult.SENT, t0 + 1) }
             assertNull(arm.armed)
         }
     }
@@ -179,42 +185,94 @@ class NearbyCommandTest {
         assertEquals(CommandResult.Failed("local send not supported"), FakeBle().sendLocal(VehicleCommand.OpenFrunk))
     }
 
-    @Test fun dispatchDisarmsBeforeSendingAndSendsOnce() = runTest {
+    @Test fun dispatchClaimsTheArmBeforeSendingAndSendsOnce() = runTest {
         val arm = NearbyArm(MemoryNearbyStore())
         arm.arm("frunk", t0)
         val sent = mutableListOf<String>()
         val armedDuringSend = mutableListOf<Armed?>()
-        val dispatch = NearbyDispatch { code -> sent += code; armedDuringSend += arm.armed; SendResult.SENT }
+        val dispatch = NearbyDispatch({ code ->
+            sent += code
+            armedDuringSend += arm.armed
+            assertEquals(Detection.Idle, arm.onDetected(t0 + 1))
+            SendResult.SENT
+        })
         assertEquals(DispatchOutcome.Sent("frunk", SendResult.SENT), dispatch.onDetected(arm, t0 + 1))
         assertEquals(DispatchOutcome.Idle, dispatch.onDetected(arm, t0 + 2))
         assertEquals(listOf("frunk"), sent)
-        assertEquals(listOf<Armed?>(null), armedDuringSend)
+        assertEquals(true, armedDuringSend.single()?.inFlight)
+        assertNull(arm.armed)
     }
 
     @Test fun dispatchAfterTheDeadlineDoesNotSend() = runTest {
         val arm = NearbyArm(MemoryNearbyStore())
         arm.arm("lock", t0)
         var calls = 0
-        val dispatch = NearbyDispatch { calls++; SendResult.SENT }
+        val dispatch = NearbyDispatch({ calls++; SendResult.SENT })
         assertEquals(DispatchOutcome.Expired("lock"), dispatch.onDetected(arm, t0 + window + 1))
         assertEquals(0, calls)
     }
 
-    @Test fun aFailedSendIsNotRetried() = runTest {
+    @Test fun aCertainFailureIsRetriedAtMostTwice() = runTest {
         val arm = NearbyArm(MemoryNearbyStore())
         arm.arm("trunk", t0)
         var calls = 0
-        val dispatch = NearbyDispatch { calls++; SendResult.NOT_SENT }
+        val dispatch = NearbyDispatch({ calls++; SendResult.NOT_SENT })
         assertEquals(DispatchOutcome.Sent("trunk", SendResult.NOT_SENT), dispatch.onDetected(arm, t0 + 1))
         assertEquals(DispatchOutcome.Idle, dispatch.onDetected(arm, t0 + 2))
+        assertEquals(NearbyArm.MAX_RETRIES + 1, calls)
+        assertNull(arm.armed)
+    }
+
+    @Test fun retriesStopWhenTheWindowCloses() = runTest {
+        val arm = NearbyArm(MemoryNearbyStore())
+        arm.arm("frunk", t0)
+        var now = t0 + 1
+        var calls = 0
+        val dispatch = NearbyDispatch(
+            send = { calls++; now = t0 + window + 1; SendResult.NOT_SENT },
+            clock = { now },
+        )
+        assertEquals(DispatchOutcome.Sent("frunk", SendResult.NOT_SENT), dispatch.onDetected(arm, t0 + 1))
         assertEquals(1, calls)
+        assertNull(arm.armed)
     }
 
     @Test fun aSendThatThrowsIsUncertainAndStaysDisarmed() = runTest {
         val arm = NearbyArm(MemoryNearbyStore())
         arm.arm("trunk", t0)
-        val dispatch = NearbyDispatch { throw IllegalStateException("link down") }
+        var calls = 0
+        val dispatch = NearbyDispatch({
+            calls++
+            throw IllegalStateException("link down")
+        })
         assertEquals(DispatchOutcome.Sent("trunk", SendResult.UNCERTAIN), dispatch.onDetected(arm, t0 + 1))
+        assertEquals(1, calls)
         assertNull(arm.armed)
+    }
+
+    @Test fun aSendInterruptedByProcessDeathIsNotSentAgain() = runTest {
+        val arm = NearbyArm(MemoryNearbyStore(Armed("frunk", t0 + window, inFlight = true)))
+        var calls = 0
+        val dispatch = NearbyDispatch({ calls++; SendResult.SENT })
+        assertEquals(DispatchOutcome.Sent("frunk", SendResult.UNCERTAIN), dispatch.onDetected(arm, t0 + 1))
+        assertEquals(0, calls)
+        assertNull(arm.armed)
+    }
+
+    @Test fun theFirstTryIsNotDelayedWhenTheCarEntersRange() = runTest {
+        var now = t0
+        val sentAt = mutableListOf<Long>()
+        val arm = NearbyArm(MemoryNearbyStore())
+        val dispatch = NearbyDispatch(
+            send = { sentAt += now; SendResult.SENT },
+            clock = { now },
+            pause = { now += 1_000 },
+        )
+        arm.arm("lock", now)
+        val entered = t0 + 45_000
+        now = entered + 2_000
+        dispatch.onDetected(arm, now)
+        assertEquals(listOf(entered + 2_000), sentAt)
+        assertTrue(sentAt.single() - entered <= NearbyArm.APPEAR_LATENCY_MS)
     }
 }

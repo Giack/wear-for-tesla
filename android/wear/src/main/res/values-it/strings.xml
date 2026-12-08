@@ -259,5 +259,7 @@
     <string name="nearby_expired_command">Scaduto · %1$s</string>
     <string name="nearby_channel_armed">Comando vicino armato</string>
     <string name="nearby_range_note">Parte nel raggio Bluetooth</string>
+    <string name="nearby_unchecked">Armato · %1$s. Auto non vista — se sei accanto, allontanati e riavvicinati.</string>
+    <string name="nearby_unchecked_hint">Auto non vista. Se sei accanto, allontanati e riavvicinati.</string>
     <string name="nearby_hold_caption">Vicino</string>
 </resources>
