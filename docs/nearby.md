@@ -87,6 +87,8 @@ The feature needs the watch to support companion devices. If yours does not, **W
 
 Wear OS reports the car arriving. It does not report that the car was already there. The app checks once when you arm. That check is one Bluetooth scan, and Android allows only five scans every 30 seconds, so the check is sometimes skipped. A skipped check is not the same as "the car is away".
 
+![Armed · Open frunk. The watch could not see the car, and the command stays armed.](assets/screens/nearby-not-seen.png)
+
 - If the watch says it could not see the car, the command is still armed. Step out of Bluetooth range and back in, or stay: the watch tries one more check when a scan is allowed, and one direct connection to the car it already knows. The connection does not wake the car.
 - Arm again next to the car once a few seconds have passed, so the scan limit has cleared.
 
