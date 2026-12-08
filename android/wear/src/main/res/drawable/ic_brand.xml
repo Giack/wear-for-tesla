@@ -1,6 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Neutral brand mark of the Public build; the Personal build overrides it (ADR-0002). -->
+<!-- Neutral brand mark of the Public build; the Personal build overrides it (ADR-0002). Same drawing as ic_car. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:strokeColor="#F4F4F5" android:strokeWidth="1.4" android:strokeLineJoin="round" android:pathData="M4,15.5L5.6,10.6C5.9,9.6 6.8,9 7.8,9H16.2C17.2,9 18.1,9.6 18.4,10.6L20,15.5V19H17.5V17.5H6.5V19H4Z M7,12.5a1.2,1.2 0 1,0 0.01,0 M17,12.5a1.2,1.2 0 1,0 0.01,0" />
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M4.35,15.55L5.95,12.45C6.35,11.5 7.3,10.9 8.35,10.9H10.45L12.05,8.45C12.5,7.75 13.3,7.35 14.1,7.35H16.55C17.5,7.35 18.25,8 18.55,8.85L19.85,12.85V15.55Z"
+        android:strokeColor="#F4F4F5"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M10.7,10.9L12.15,8.7H16.35"
+        android:strokeColor="#F4F4F5"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M6.15,16.55a1.70,1.70 0 1 0 3.40,0a1.70,1.70 0 1 0 -3.40,0"
+        android:strokeColor="#F4F4F5"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M14.45,16.55a1.70,1.70 0 1 0 3.40,0a1.70,1.70 0 1 0 -3.40,0"
+        android:strokeColor="#F4F4F5"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>
