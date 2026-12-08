@@ -10,6 +10,13 @@ interface BleLink {
     suspend fun isReachable(timeoutMs: Long): Boolean
 
     /**
+     * One check for the nearby command. The default cannot tell "not checked" from "away"; a link that
+     * can (a skipped scan) overrides it. Not a scan loop, and it does not wake the car.
+     */
+    suspend fun presence(timeoutMs: Long): RangeReading =
+        RangeReading(if (isReachable(timeoutMs)) BleRange.HERE else BleRange.AWAY)
+
+    /**
      * Wakes infotainment over VCSEC (`RKE_ACTION_WAKE_VEHICLE`) when the watch is connected
      * or in range. False when Bluetooth cannot reach the car, so the caller uses Fleet `wake_up`.
      * Links that do not implement it never pretend the car was woken.

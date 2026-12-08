@@ -215,4 +215,11 @@ class ConfirmControllerTest {
             assertEquals(text(message), c.ui.value.message)
         }
     }
+
+    @Test fun anUncheckedArmExplainsThatTheCarWasNotSeen() = runTest {
+        val c = controller(QuickAction.FRUNK, null, nearby = ArmResult.ArmedUnconfirmed(Armed("frunk", now + 600_000)))
+        c.resolve(); c.armNearby()
+        assertEquals(Phase.DONE, c.ui.value.phase)
+        assertEquals(text(R.string.nearby_unchecked, text(R.string.command_open_frunk)), c.ui.value.message)
+    }
 }

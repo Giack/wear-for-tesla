@@ -5,6 +5,8 @@ import android.content.Context
 import com.tesla.generated.carserver.server.CarServer
 import com.tesla.generated.vcsec.Vcsec
 import dev.giack.teslawear.core.BleLink
+import dev.giack.teslawear.core.BleRange
+import dev.giack.teslawear.core.RangeReading
 import dev.giack.teslawear.core.Snapshot
 import dev.giack.teslawear.diag.Diag
 import dev.giack.teslawear.protocol.BleFraming
@@ -81,6 +83,40 @@ class AndroidBleLink(
             return true
         }
         return scanner.find(localName, timeoutMs)?.also(::seen) != null
+    }
+
+    /**
+     * One check for the nearby command. A free scan budget scans for at most [PRESENCE_SCAN_CAP_MS],
+     * even when [timeoutMs] is longer, so arming away from the car does not sit in a long scan. When the
+     * budget cannot fit a scan inside [timeoutMs], one connection to the remembered address decides
+     * "here"; a failed connection is [BleRange.UNCHECKED], not "away". No wake command is sent.
+     */
+    override suspend fun presence(timeoutMs: Long): RangeReading {
+        if (!permitted()) return RangeReading(BleRange.UNCHECKED, null)
+        if (transport.isConnected || nowMs() - lastSeenMs < SEEN_GRACE_MS) {
+            Diag.i("BLE reachable without scan (connected=${transport.isConnected})")
+            return RangeReading(BleRange.HERE)
+        }
+        val plan = scanner.planProbe(timeoutMs, PRESENCE_SCAN_CAP_MS)
+        val scanFor = plan.scanTimeoutMs
+        if (scanFor != null) {
+            when (val look = scanner.look(localName, scanFor)) {
+                is BleScanner.Look.Found -> {
+                    seen(look.device)
+                    return RangeReading(BleRange.HERE)
+                }
+                BleScanner.Look.Absent -> return RangeReading(BleRange.AWAY)
+                is BleScanner.Look.NotScanned -> return directOrUnchecked(plan.recheckInMs ?: look.retryAfterMs, timeoutMs)
+            }
+        }
+        return directOrUnchecked(plan.recheckInMs, timeoutMs)
+    }
+
+    /** Scan skipped. Connect once to the address already saved; do not treat a failure as "away". */
+    private suspend fun directOrUnchecked(recheckInMs: Long?, timeoutMs: Long): RangeReading {
+        if (!useKnownCar()) return RangeReading(BleRange.UNCHECKED, recheckInMs)
+        val connected = runCatching { transport.tryConnect(timeoutMs.coerceAtMost(DIRECT_PROBE_MS)) }.getOrDefault(false)
+        return if (connected) RangeReading(BleRange.HERE) else RangeReading(BleRange.UNCHECKED, recheckInMs)
     }
 
     private val probe = object : VehicleSleepProbe {
@@ -224,6 +260,8 @@ class AndroidBleLink(
             generateSequence(e) { it.cause }.take(3).joinToString(" ← ") { "${it.javaClass.simpleName}: ${it.message}" }
 
         private const val SCAN_MS = 3_000L
+        private const val PRESENCE_SCAN_CAP_MS = 3_000L
+        private const val DIRECT_PROBE_MS = 8_000L
         private const val WAKE_PROBE_MS = 2_500L
         private const val SEEN_GRACE_MS = 30_000L
         private const val IDLE_DISCONNECT_MS = 10_000L

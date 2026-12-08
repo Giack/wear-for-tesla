@@ -58,6 +58,10 @@ The Tesla sign-in has expired or was revoked. Open **Settings → Sign in to Tes
 
 The [monthly budget](budget.md) is used up. Raise it in **Settings → API budget** or wait for next month.
 
+## When nearby
+
+If an armed command does not run, or the watch says it could not see the car, see [When nearby — Troubleshooting](nearby.md#troubleshooting).
+
 ## Installation
 
 ### `adb` can't find or keeps losing the watch

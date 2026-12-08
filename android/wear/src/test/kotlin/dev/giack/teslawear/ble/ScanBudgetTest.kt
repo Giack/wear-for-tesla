@@ -47,4 +47,21 @@ class ScanBudgetTest {
         now = 131_000
         assertEquals(0L, budget.reserve(3_000))
     }
+
+    // A 10 s budget still scans for 3 s when the wait is short, so an already-near car is seen in time.
+    @Test fun aTenSecondProbeScansWhenTheBudgetWaitFits() {
+        startScans(5)
+        now = 128_000
+        assertEquals(ProbePlan(scanTimeoutMs = 5_000L, recheckInMs = null), budget.planProbe(10_000, 3_000))
+    }
+
+    // Five scans just started: the next real scan is ~25 s away, past a 10 s check.
+    @Test fun aProbeThatCannotScanWithinTenSecondsAsksForOneRecheck() {
+        startScans(5)
+        assertEquals(ProbePlan(scanTimeoutMs = null, recheckInMs = 25_000L), budget.planProbe(10_000, 3_000))
+    }
+
+    @Test fun aFreeBudgetScansAtOnceAndDoesNotWaitTheWholeTimeout() {
+        assertEquals(ProbePlan(scanTimeoutMs = 3_000L, recheckInMs = null), budget.planProbe(10_000, 3_000))
+    }
 }

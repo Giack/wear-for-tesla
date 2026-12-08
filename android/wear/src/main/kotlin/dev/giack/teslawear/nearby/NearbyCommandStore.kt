@@ -22,8 +22,11 @@ class NearbyCommandStore(context: Context) : NearbyStore {
     @android.annotation.SuppressLint("ApplySharedPref")
     override fun save(armed: Armed?) {
         val edit = prefs.edit()
-        if (armed == null) edit.clear() else edit.putString(KEY_CODE, armed.code).putLong(KEY_DEADLINE, armed.deadlineMs)
-        // commit, not apply: the disarm must be on disk before the command goes out, so a process
+        if (armed == null) edit.clear() else {
+            edit.putString(KEY_CODE, armed.code).putLong(KEY_DEADLINE, armed.deadlineMs)
+                .putInt(KEY_FAILURES, armed.failures).putBoolean(KEY_IN_FLIGHT, armed.inFlight)
+        }
+        // commit, not apply: the in-flight flag must be on disk before the command goes out, so a process
         // killed during the send cannot send it again.
         edit.commit()
         _state.value = armed
@@ -32,11 +35,13 @@ class NearbyCommandStore(context: Context) : NearbyStore {
     private fun read(): Armed? {
         val code = prefs.getString(KEY_CODE, null) ?: return null
         val deadline = prefs.getLong(KEY_DEADLINE, -1L).takeIf { it >= 0 } ?: return null
-        return Armed(code, deadline)
+        return Armed(code, deadline, prefs.getInt(KEY_FAILURES, 0).coerceAtLeast(0), prefs.getBoolean(KEY_IN_FLIGHT, false))
     }
 
     private companion object {
         const val KEY_CODE = "code"
         const val KEY_DEADLINE = "deadlineMs"
+        const val KEY_FAILURES = "failures"
+        const val KEY_IN_FLIGHT = "inFlight"
     }
 }

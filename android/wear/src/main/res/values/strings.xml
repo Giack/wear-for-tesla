@@ -279,5 +279,7 @@
     <string name="nearby_expired_command">Expired · %1$s</string>
     <string name="nearby_channel_armed">Nearby command armed</string>
     <string name="nearby_range_note">Fires in Bluetooth range</string>
+    <string name="nearby_unchecked">Armed · %1$s. Couldn\'t see the car — if you\'re next to it, step away and back.</string>
+    <string name="nearby_unchecked_hint">Couldn\'t see the car. If you\'re next to it, step away and back.</string>
     <string name="nearby_hold_caption">Nearby</string>
 </resources>

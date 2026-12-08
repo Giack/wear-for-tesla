@@ -131,7 +131,7 @@
             <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="0" />
         </service>
 
-        <!-- Bound by the system when the armed car comes into Bluetooth range; never started by the app. -->
+        <!-- Bound by the system when the armed car is in range. Also started for the length of the send. -->
         <service
             android:name=".nearby.CarPresenceService"
             android:exported="true"

@@ -19,21 +19,34 @@ class NearbyControllerTest {
         var association: Association = Association.ASSOCIATED,
         var watchStarts: Boolean = true,
         var currentCarId: Int = CAR_ID,
+        var unchecked: Boolean = false,
+        var recheckInMs: Long? = null,
     ) : NearbyPlatform {
         val calls = mutableListOf<String>()
         var probes = 0
         override fun supported() = supported
         override fun knownCar() = knownCar
         override suspend fun notificationsAllowed(): Boolean { calls += "notifications"; return notifications }
-        override suspend fun carInRange(): Boolean { probes++; calls += "probe"; return near }
+        override suspend fun probe(): RangeReading {
+            probes++
+            calls += "probe"
+            return when {
+                unchecked -> RangeReading(BleRange.UNCHECKED, recheckInMs)
+                near -> RangeReading(BleRange.HERE)
+                else -> RangeReading(BleRange.AWAY)
+            }
+        }
         override suspend fun ensureAssociated(): Association { calls += "associate"; return association }
         override fun startWatching(): Boolean { calls += "watch"; return watchStarts }
         override fun stopWatching() { calls += "stop" }
         override fun showArmed(armed: Armed) { calls += "armed:${armed.code}" }
+        override fun showRangeUnchecked(armed: Armed) { calls += "unchecked:${armed.code}" }
         override fun showResult(outcome: DispatchOutcome) { calls += "result:$outcome" }
         override fun clearArmed() { calls += "clear" }
         override fun scheduleExpiry(armed: Armed) { calls += "expiry:${armed.deadlineMs}" }
         override fun cancelExpiry() { calls += "cancelExpiry" }
+        override fun scheduleRecheck(delayMs: Long) { calls += "recheck:$delayMs" }
+        override fun cancelRecheck() { calls += "cancelRecheck" }
         override fun isCurrentCar(associationId: Int) = associationId == currentCarId
         override fun forgetCar() { calls += "disassociate" }
     }
@@ -104,7 +117,7 @@ class NearbyControllerTest {
         p.calls.clear()
         c.forget()
         assertNull(c.armed)
-        assertEquals(listOf("stop", "cancelExpiry", "clear", "disassociate"), p.calls)
+        assertEquals(listOf("stop", "cancelExpiry", "cancelRecheck", "clear", "disassociate"), p.calls)
         c.onCarAppeared(CAR_ID, t0 + 1)
         assertEquals(emptyList<String>(), s.sent)
     }
@@ -124,7 +137,7 @@ class NearbyControllerTest {
         val p = FakePlatform()
         lateinit var c: NearbyController
         val sent = mutableListOf<String>()
-        c = NearbyController(NearbyArm(MemoryNearbyStore()), NearbyDispatch { code -> sent += code; c.cancel(); SendResult.SENT }, p)
+        c = NearbyController(NearbyArm(MemoryNearbyStore()), NearbyDispatch({ code -> sent += code; c.cancel(); SendResult.SENT }), p)
         c.arm("trunk", t0)
         c.onCarAppeared(CAR_ID, t0 + 1)
         c.onCarAppeared(CAR_ID, t0 + 2)
@@ -204,7 +217,7 @@ class NearbyControllerTest {
         assertEquals(listOf("frunk"), s.sent)
         // Watching stops only after the send, so the system keeps the process up while it runs.
         assertEquals(
-            listOf("send:frunk", "result:${DispatchOutcome.Sent("frunk", SendResult.SENT)}", "stop", "cancelExpiry", "stop"),
+            listOf("send:frunk", "result:${DispatchOutcome.Sent("frunk", SendResult.SENT)}", "stop", "cancelExpiry", "cancelRecheck", "stop"),
             p.calls,
         )
     }
@@ -217,18 +230,21 @@ class NearbyControllerTest {
         p.calls.clear()
         c.onCarAppeared(CAR_ID, t0 + window + 1)
         assertEquals(emptyList<String>(), s.sent)
-        assertEquals(listOf("result:${DispatchOutcome.Expired("lock")}", "stop", "cancelExpiry"), p.calls)
+        assertEquals(listOf("result:${DispatchOutcome.Expired("lock")}", "stop", "cancelExpiry", "cancelRecheck"), p.calls)
     }
 
-    @Test fun aFailedSendIsReportedAndNotRetried() = runTest {
+    @Test fun aFailedSendIsRetriedAtMostTwiceAndNotSentOnlyAtTheEnd() = runTest {
         val p = FakePlatform()
         val s = Sender(SendResult.NOT_SENT)
         val c = controller(p, s)
         c.arm("trunk", t0)
+        p.calls.clear()
         c.onCarAppeared(CAR_ID, t0 + 1)
         c.onCarAppeared(CAR_ID, t0 + 2)
-        assertEquals(listOf("trunk"), s.sent)
+        assertEquals(listOf("trunk", "trunk", "trunk"), s.sent)
+        assertEquals(1, p.calls.count { it.startsWith("result:") })
         assertTrue("result:${DispatchOutcome.Sent("trunk", SendResult.NOT_SENT)}" in p.calls)
+        assertNull(c.armed)
     }
 
     @Test fun theExpiryJobDisarmsAndStopsWatching() = runTest {
@@ -238,7 +254,7 @@ class NearbyControllerTest {
         p.calls.clear()
         c.onExpiryDue(t0 + window + 1)
         assertNull(c.armed)
-        assertEquals(listOf("stop", "result:${DispatchOutcome.Expired("frunk")}"), p.calls)
+        assertEquals(listOf("stop", "cancelRecheck", "result:${DispatchOutcome.Expired("frunk")}"), p.calls)
     }
 
     @Test fun anEarlyExpiryJobLeavesTheArmAlone() = runTest {
@@ -259,7 +275,7 @@ class NearbyControllerTest {
         p.calls.clear()
         c.cancel()
         assertNull(c.armed)
-        assertEquals(listOf("stop", "cancelExpiry", "clear"), p.calls)
+        assertEquals(listOf("stop", "cancelExpiry", "cancelRecheck", "clear"), p.calls)
         c.onCarAppeared(CAR_ID, t0 + 1)
         assertEquals(emptyList<String>(), s.sent)
     }
@@ -286,5 +302,87 @@ class NearbyControllerTest {
         assertEquals(listOf("lock"), s.sent)
         c.onCarAppeared(CAR_ID, t0 + 2)
         assertEquals(listOf("lock"), s.sent)
+    }
+
+    @Test fun alreadyNearFiresOnceAndLeavingOrReappearingDoesNot() = runTest {
+        val p = FakePlatform(near = true)
+        val s = Sender()
+        val c = controller(p, s)
+        assertEquals(ArmResult.Fired(DispatchOutcome.Sent("frunk", SendResult.SENT)), c.arm("frunk", t0))
+        c.onCarLeft(CAR_ID, t0 + 1)
+        c.onCarAppeared(CAR_ID, t0 + 2)
+        assertEquals(listOf("frunk"), s.sent)
+    }
+
+    @Test fun approachThenLeaveThenReappearDispatchesOnce() = runTest {
+        val p = FakePlatform()
+        val s = Sender()
+        val c = controller(p, s)
+        c.arm("trunk", t0)
+        c.onCarLeft(CAR_ID, t0 + 1)
+        assertEquals(emptyList<String>(), s.sent)
+        assertEquals("trunk", c.armed?.code)
+        c.onCarAppeared(CAR_ID, t0 + 2)
+        c.onCarLeft(CAR_ID, t0 + 3)
+        c.onCarAppeared(CAR_ID, t0 + 4)
+        assertEquals(listOf("trunk"), s.sent)
+    }
+
+    @Test fun theCommandFiresWithinTenSecondsOfTheCarEnteringRange() = runTest {
+        val p = FakePlatform()
+        val s = Sender()
+        val c = controller(p, s)
+        c.arm("lock", t0)
+        val entered = t0 + 30_000
+        val reported = entered + 1_500
+        c.onCarAppeared(CAR_ID, reported)
+        assertEquals(listOf("lock"), s.sent)
+        assertTrue(reported - entered <= NearbyArm.APPEAR_LATENCY_MS)
+    }
+
+    @Test fun anUncheckedProbeArmsAndSaysSoAndSchedulesOneRecheck() = runTest {
+        val p = FakePlatform(unchecked = true, recheckInMs = 12_000)
+        val s = Sender()
+        val c = controller(p, s)
+        val result = c.arm("frunk", t0)
+        assertEquals(ArmResult.ArmedUnconfirmed(Armed("frunk", t0 + window)), result)
+        assertTrue("unchecked:frunk" in p.calls)
+        assertTrue("recheck:12000" in p.calls)
+        assertEquals(emptyList<String>(), s.sent)
+        assertEquals("frunk", c.armed?.code)
+    }
+
+    @Test fun theRecheckFiresOnceWhenTheCarIsAlreadyHere() = runTest {
+        val p = FakePlatform(unchecked = true, recheckInMs = 8_000)
+        val s = Sender()
+        val c = controller(p, s)
+        c.arm("lock", t0)
+        p.unchecked = false
+        p.near = true
+        c.onRecheck(t0 + 8_000)
+        c.onRecheck(t0 + 9_000)
+        c.onCarAppeared(CAR_ID, t0 + 10_000)
+        assertEquals(listOf("lock"), s.sent)
+    }
+
+    @Test fun aSecondUncheckedRecheckIsNotScheduled() = runTest {
+        val p = FakePlatform(unchecked = true, recheckInMs = 8_000)
+        val c = controller(p)
+        c.arm("frunk", t0)
+        p.calls.clear()
+        c.onRecheck(t0 + 8_000)
+        assertTrue(p.calls.none { it.startsWith("recheck:") })
+        assertEquals("frunk", c.armed?.code)
+    }
+
+    @Test fun anUncertainSendIsNotRetried() = runTest {
+        val p = FakePlatform()
+        val s = Sender(SendResult.UNCERTAIN)
+        val c = controller(p, s)
+        c.arm("frunk", t0)
+        c.onCarAppeared(CAR_ID, t0 + 1)
+        c.onCarAppeared(CAR_ID, t0 + 2)
+        assertEquals(listOf("frunk"), s.sent)
+        assertTrue("result:${DispatchOutcome.Sent("frunk", SendResult.UNCERTAIN)}" in p.calls)
     }
 }
