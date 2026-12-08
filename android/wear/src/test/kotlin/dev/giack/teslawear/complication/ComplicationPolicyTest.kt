@@ -38,6 +38,27 @@ class ComplicationPolicyTest {
         assertFalse(xml.contains("uses-permission android:name=\"com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER\""))
     }
 
+    @Test fun batteryComplicationOffersRangeAndLongTextWithoutABackgroundRead() {
+        val xml = module.resolve("src/main/AndroidManifest.xml").readText()
+        val block = xml.substringAfter("android:name=\".complication.BatteryComplicationService\"").substringBefore("</service>")
+        assertTrue(block.contains("android:label=\"@string/complication_battery_label\""))
+        assertTrue(block.contains("android:icon=\"@drawable/ic_plug\""))
+        assertTrue(block.contains("BIND_COMPLICATION_PROVIDER"))
+        assertTrue(block.contains("SUPPORTED_TYPES\" android:value=\"RANGED_VALUE,SHORT_TEXT,LONG_TEXT\""))
+        assertTrue(block.contains("UPDATE_PERIOD_SECONDS\" android:value=\"0\""))
+        val root = module.resolve("src/main/kotlin/dev/giack/teslawear/complication")
+        val sources = root.resolve("ComplicationServices.kt").readText()
+        val content = root.resolve("ComplicationContent.kt").readText()
+        assertTrue(sources.contains("ComplicationType.LONG_TEXT"))
+        assertTrue(sources.contains("ComplicationType.RANGED_VALUE"))
+        assertTrue(sources.contains("ComplicationType.SHORT_TEXT"))
+        assertTrue(sources.contains("batteryDataAgeText"))
+        assertTrue(content.contains("TimeDifferenceComplicationText"))
+        assertTrue(content.contains("CountUpTimeReference"))
+        // One import, and one call in each provider request path. Battery still uses that single read.
+        assertEquals(5, Regex("readComplicationSnapshot").findAll(sources).count())
+    }
+
     @Test fun complicationSourcesOnlyReadTheStoredSnapshot() {
         val root = module.resolve("src/main/kotlin/dev/giack/teslawear/complication")
         val banned = listOf("wake_up", "wakeUp", "RefreshTrigger", ".refresh(", "FleetApi", "vehicle_data", "vehicleData")

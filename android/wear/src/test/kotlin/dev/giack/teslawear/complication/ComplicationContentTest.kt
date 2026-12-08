@@ -1,14 +1,20 @@
 package dev.giack.teslawear.complication
 
 import dev.giack.teslawear.R
+import dev.giack.teslawear.core.Age
 import dev.giack.teslawear.core.Channel
 import dev.giack.teslawear.core.QuickAction
 import dev.giack.teslawear.core.Snapshot
 import dev.giack.teslawear.ui.UiText
 import dev.giack.teslawear.ui.text
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
+import java.util.concurrent.TimeUnit
 
 class ComplicationContentTest {
     private fun snap(
@@ -19,17 +25,96 @@ class ComplicationContentTest {
         sentryOn: Boolean? = null,
         inside: Float? = null,
         asleep: Boolean? = null,
+        charging: Boolean? = null,
+        updatedAtMs: Long = 0,
     ) = Snapshot(
         batteryPct = battery, rangeKm = range, locked = locked, climateOn = climateOn, sentryOn = sentryOn,
-        insideTempC = inside, asleep = asleep, updatedAtMs = 0, channel = Channel.CLOUD,
+        insideTempC = inside, asleep = asleep, charging = charging, updatedAtMs = updatedAtMs, channel = Channel.CLOUD,
     )
 
     private val dash = UiText.Raw("--")
+    private val bolt = UiText.Raw("\u26A1")
+    private fun range(km: Int) = text(R.string.complication_battery_range_km, km)
+    private fun chargingLabel() = text(R.string.complication_battery_charging)
 
-    @Test fun batteryShowsOnlyPercent() =
-        assertEquals(BatteryContent(78f, "78%"), batteryContent(snap(battery = 78, range = 312)))
+    @Test fun batteryRingShowsPercentAndRange() {
+        val shown = batteryContent(snap(battery = 78, range = 320))
+        assertEquals(78f, shown.value)
+        assertEquals("78%", shown.text)
+        assertEquals(320, shown.rangeKm)
+        assertEquals(false, shown.charging)
+        assertEquals(range(320), shown.title)
+        assertEquals(UiText.Joined(listOf(UiText.Raw("78%"), range(320)), " · "), shown.longText)
+    }
 
-    @Test fun batteryWithoutSnapshot() = assertEquals(BatteryContent(0f, "--"), batteryContent(null))
+    @Test fun batteryChargingReplacesRangeWithALightningMarkAndKeepsItOnTheLongLine() {
+        val shown = batteryContent(snap(battery = 78, range = 320, charging = true))
+        assertEquals(true, shown.charging)
+        assertEquals(bolt, shown.title)
+        assertEquals(
+            UiText.Joined(listOf(UiText.Raw("78%"), range(320), chargingLabel()), " · "),
+            shown.longText,
+        )
+    }
+
+    @Test fun batteryChargingWithoutRangeStillLabelsTheLongLine() {
+        val shown = batteryContent(snap(battery = 64, charging = true))
+        assertNull(shown.rangeKm)
+        assertEquals(bolt, shown.title)
+        assertEquals(UiText.Joined(listOf(UiText.Raw("64%"), chargingLabel()), " · "), shown.longText)
+    }
+
+    @Test fun batteryMissingRangeHasNoTitle() {
+        val shown = batteryContent(snap(battery = 78, charging = false))
+        assertNull(shown.rangeKm)
+        assertNull(shown.title)
+        assertEquals(UiText.Raw("78%"), shown.longText)
+        assertEquals("78%", shown.text)
+    }
+
+    @Test fun batteryWithoutSnapshotIsADashWithNoAge() {
+        val shown = batteryContent(null)
+        assertEquals(0f, shown.value)
+        assertEquals("--", shown.text)
+        assertNull(shown.rangeKm)
+        assertEquals(false, shown.charging)
+        assertNull(shown.title)
+        assertEquals(dash, shown.longText)
+        assertNull(shown.updatedAtMs)
+    }
+
+    @Test fun batteryWithoutAPercentIsADashEvenWhenTheSnapshotHasARange() {
+        val shown = batteryContent(snap(range = 320, charging = true, updatedAtMs = 5))
+        assertEquals("--", shown.text)
+        assertEquals(dash, shown.longText)
+        assertNull(shown.title)
+        assertNull(shown.updatedAtMs)
+    }
+
+    @Test fun batteryAgeFollowsTheSnapshotClock() {
+        val updated = 1_700_000_000_000L
+        val shown = batteryContent(snap(battery = 78, range = 320, updatedAtMs = updated))
+        assertEquals(updated, shown.updatedAtMs)
+        val at = shown.updatedAtMs!!
+        assertEquals(Age.Now, batteryDataAge(at, at + 30_000))
+        assertEquals(Age.Minutes(5), batteryDataAge(at, at + 5 * 60_000))
+        assertEquals(Age.Hours(2), batteryDataAge(at, at + 2 * 3_600_000))
+        assertEquals(Age.Yesterday, batteryDataAge(at, at + 26 * 3_600_000))
+        assertEquals(Age.Days(3), batteryDataAge(at, at + 3 * 24 * 3_600_000))
+    }
+
+    @Test fun batteryAgeTextCountsUpFromTheReadingAndChangesWithoutANewSnapshot() {
+        val updated = Instant.parse("2026-12-08T12:00:00Z")
+        val age = batteryDataAgeText(updated.toEpochMilli())
+        // The minute floor is not a Kotlin property on this library build; the text staying put
+        // inside one minute, and changing on the next, is that floor.
+        assertEquals(TimeUnit.MINUTES, age.javaClass.getMethod("getMinimumTimeUnit").invoke(age))
+        // The text is a live difference from the reading, so it changes as the clock moves
+        // and stays put inside one minute of precision. No new snapshot is involved.
+        val sameMinute = updated.plusSeconds(70)
+        assertTrue(age.returnsSameText(sameMinute, sameMinute.plusSeconds(20)))
+        assertFalse(age.returnsSameText(sameMinute, updated.plusSeconds(130)))
+    }
 
     @Test fun climateOnShowsCabinTemperature() =
         assertEquals(ClimateContent(UiText.Raw("21°"), on = true), climateContent(snap(climateOn = true, inside = 21.4f)))
