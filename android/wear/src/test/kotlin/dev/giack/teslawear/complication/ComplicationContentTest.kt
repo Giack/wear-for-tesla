@@ -46,17 +46,18 @@ class ComplicationContentTest {
     private fun range(km: Int) = text(R.string.complication_battery_range_km, km)
     private fun chargingLabel() = text(R.string.complication_battery_charging)
 
-    @Test fun batteryRingShowsPercentAndRange() {
+    @Test fun batteryRingShowsOnlyThePercentNotTheRange() {
         val shown = batteryContent(snap(battery = 78, range = 320))
         assertEquals(78f, shown.value)
         assertEquals("78%", shown.text)
         assertEquals(320, shown.rangeKm)
         assertEquals(false, shown.charging)
-        assertEquals(range(320), shown.title)
+        // The range overflowed the ring on most faces; it stays in the long slot.
+        assertNull(shown.title)
         assertEquals(UiText.Joined(listOf(UiText.Raw("78%"), range(320)), " · "), shown.longText)
     }
 
-    @Test fun batteryChargingReplacesRangeWithALightningMarkAndKeepsItOnTheLongLine() {
+    @Test fun batteryChargingTitlesTheRingWithALightningMarkAndKeepsTheRangeOnTheLongLine() {
         val shown = batteryContent(snap(battery = 78, range = 320, charging = true))
         assertEquals(true, shown.charging)
         assertEquals(bolt, shown.title)

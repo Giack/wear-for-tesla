@@ -8,7 +8,7 @@ The battery complication can fill a ring, a short text slot or a long text slot.
 
 | Complication | What it shows | Tap |
 |---|---|---|
-| **Car battery** | The charge as a percentage, the range in km, and a charging mark while the car is charging. The long slot adds the charge limit and when it should be reached | Opens the app |
+| **Car battery** | The charge as a percentage, and a charging mark while the car is charging. The long slot adds the range, and the charge limit and when it should be reached | Opens the app |
 | **Car climate** | Cabin temperature when climate is on, otherwise off | Hold to confirm climate |
 | **Lock status** | Locked or unlocked, with a lock icon | Opens the app |
 | **Lock** | Locked or unlocked | Hold to confirm lock or unlock |
@@ -30,7 +30,7 @@ The frunk only opens. Its shortcut opens hold to confirm for Open frunk even whe
 
 ## Car battery
 
-A ring slot shows the percentage on a 0–100 arc. The title is the range, for example 320 km. While the car is charging, that title is a lightning mark instead of the range.
+A ring slot shows the percentage on a 0–100 arc, and nothing else, so it fits small faces. While the car is charging it adds a lightning mark. The range is in the long text slot.
 
 A short text slot shows the percentage.
 

@@ -4,6 +4,12 @@ Notes written by hand for changes that need more than a pull request title: what
 
 A section heading is exactly the tag (`## v0.8.0`), so the workflow can find it.
 
+## v0.10.1
+
+### Changed
+
+- The battery complication's **ring** shows only the percentage. The range overflowed it on most watch faces. While the car is charging, the ring still adds a lightning mark. The range stays in the long text slot.
+
 ## v0.10.0
 
 ### Upgrading
