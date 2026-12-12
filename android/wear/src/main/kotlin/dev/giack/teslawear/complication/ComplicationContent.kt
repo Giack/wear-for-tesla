@@ -19,8 +19,8 @@ import kotlin.math.roundToInt
 
 /**
  * What the car-battery complication draws from the stored snapshot.
- * [text] is the percentage on the ring and in a short slot. [title] is the range, or a lightning
- * mark while the car is charging. [longText] joins the percentage, the range when it is known, and
+ * [text] is the percentage on the ring and in a short slot. [title] is a lightning mark while the
+ * car is charging, and nothing otherwise: the range overflowed the ring on most faces. [longText] joins the percentage, the range when it is known, and
  * a charging label. [updatedAtMs] is the instant the long slot's age counts up from; null means a
  * dash and no age.
  */
@@ -115,17 +115,10 @@ fun batteryContent(s: Snapshot?, nowMs: Long = System.currentTimeMillis()): Batt
         text = percent,
         rangeKm = rangeKm,
         charging = charging,
-        title = batteryTitle(charging, rangeKm),
+        title = if (charging) CHARGING_MARK else null,
         longText = batteryLongText(percent, rangeKm, charging, s.chargeInfo(nowMs)),
         updatedAtMs = s.updatedAtMs,
     )
-}
-
-/** Range in the ring's title, or a lightning mark while charging. The mark replaces the range. */
-private fun batteryTitle(charging: Boolean, rangeKm: Int?): UiText? = when {
-    charging -> CHARGING_MARK
-    rangeKm != null -> text(R.string.complication_battery_range_km, rangeKm)
-    else -> null
 }
 
 /**
@@ -166,7 +159,7 @@ fun batteryDataAgeText(updatedAtMs: Long): TimeDifferenceComplicationText =
 
 private const val NO_DATA = "--"
 
-/** Shown in the ring title instead of the range while the car is charging. */
+/** The ring's title while the car is charging. */
 private val CHARGING_MARK = UiText.Raw("\u26A1")
 
 fun climateContent(s: Snapshot?): ClimateContent {
