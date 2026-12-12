@@ -54,19 +54,20 @@ android {
 
     buildTypes {
         // What gets installed on the watch: shrunk and compact (the debug APK is ~42 MB because of
-        // incremental-build padding and kept failing over the watch's flaky Wi-Fi). Debuggable so
-        // setup.sh push-watch can use run-as to hand Fleet credentials to the app.
+        // incremental-build padding and kept failing over the watch's flaky Wi-Fi). Not debuggable: the
+        // published APK must not let adb run-as read the Fleet secrets. setup.sh push-watch uses
+        // SecretsImportProvider instead. Personal release turns debuggable back on below for diag.log.
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            isDebuggable = true
+            isDebuggable = false
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         // Everyday Personal build: release without debuggable, because a debuggable build turns off
         // R8's optimisation and renaming and nearly doubles the APK (7 MB vs 3.9 MB). Same key as release, so
-        // the two install over each other keeping the app's data: switch to release only when run-as
-        // is needed (pulling diag.log, setup.sh push-watch).
+        // the two install over each other keeping the app's data: switch to Personal release only when
+        // run-as is needed (pulling diag.log).
         create("compact") {
             initWith(getByName("release"))
             isDebuggable = false
@@ -90,9 +91,13 @@ android {
     }
 }
 
-// compact exists only for Personal; Public users always need run-as for push-watch.
+// compact exists only for Personal: Public release is already the non-debuggable build.
+// Personal release stays debuggable so the maintainer can pull diag.log with run-as; it never leaves the maintainer's machine.
 androidComponents {
     beforeVariants(selector().withFlavor("edition" to "public").withBuildType("compact")) { it.enable = false }
+    beforeVariants(selector().withFlavor("edition" to "personal").withBuildType("release")) {
+        (it as com.android.build.api.variant.ApplicationVariantBuilder).debuggable = true
+    }
 }
 
 dependencies {

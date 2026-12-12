@@ -108,7 +108,9 @@ With the watch connected (`adb devices` lists it):
 ./setup/setup.sh push-watch <ip>:<port>
 ```
 
-The script streams the key and the Developer app credentials straight into the app's private storage, where the app imports them and deletes the file. The watch shows **Secrets imported**.
+The script streams the key and the Developer app credentials to the app over adb. Only adb can write to that entry point, not another app on the watch. The app stores them encrypted with a key from the watch's Keystore. The script waits for the watch to confirm, prints **segreti importati**, and opens the app on the watch. If the watch refuses the data, the script stops with the reason.
+
+This needs the app from v0.8.0 or later together with the `setup.sh` from the same release. Older releases were debuggable APKs and took the secrets through `run-as`. An older `setup.sh` fails against a newer app, and a newer `setup.sh` reports an error against an older app.
 
 ## 7. Sign in on the watch
 

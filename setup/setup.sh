@@ -213,11 +213,26 @@ cmd_push_watch() {
     DOMAIN="$DOMAIN" RENDER_OPTIONS="${RENDER_OPTIONS:-}" python3 -I -c 'import json, os; print(json.dumps({k.lower(): os.environ[k] for k in
       ["KEY", "PUB", "BLE_KEY", "BLE_PUB", "VIN", "CLIENT_ID", "CLIENT_SECRET", "DOMAIN", "RENDER_OPTIONS"]}))' > "$tmp"
   say "Invio i segreti all'orologio $serial (cartella privata dell'app)"
-  # Secrets travel over stdin into the app's private files dir; the app imports and deletes them.
-  adb -s "$serial" exec-in run-as "$PACKAGE" sh -c 'mkdir -p files && cat > files/import.json' < "$tmp"
-  # Classes keep the dev.giack.teslawear namespace whatever the build's application id.
-  adb -s "$serial" shell am start -n "$PACKAGE/dev.giack.teslawear.setup.ImportSecretsActivity" >/dev/null
-  say "OK controlla sull'orologio il messaggio 'Segreti importati'"
+  # Secrets travel over stdin to the app's SecretsImportProvider, which only adb's shell may write
+  # (android.permission.DUMP): never on a command line, never on the watch's disk in the clear.
+  local out
+  out="$(adb -s "$serial" shell content write --uri "content://$PACKAGE.secretsimport/import" < "$tmp" 2>&1)" \
+    || die "invio non riuscito: $out"
+  # `content` prints the exception and may still exit 0 (older app without the provider, wrong package).
+  [[ "$out" != *Exception* && "$out" != *Error* ]] || die "invio non riuscito (app aggiornata? pacchetto $PACKAGE): $out"
+  # The app imports after the pipe closes: ask it how that went (status only, never the secrets).
+  local status="" i
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    status="$(adb -s "$serial" shell content query --uri "content://$PACKAGE.secretsimport/status" 2>&1 | sed -n 's/.*status=//p' | tr -d '\r')"
+    [[ "$status" == pending || -z "$status" ]] || break
+    sleep 1
+  done
+  [[ "$status" == ok ]] || die "l'orologio non ha importato i segreti (stato: ${status:-nessuna risposta})"
+  # Bring the app to the front, where its "Secrets imported" toast is visible.
+  local launcher
+  launcher="$(adb -s "$serial" shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "$PACKAGE" 2>/dev/null | tail -1 | tr -d '\r')"
+  [[ "$launcher" != */* ]] || adb -s "$serial" shell am start -n "$launcher" >/dev/null 2>&1 || true
+  say "OK segreti importati: l'app è aperta sull'orologio"
 }
 
 usage() {
