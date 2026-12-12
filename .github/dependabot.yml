@@ -9,3 +9,20 @@ updates:
       # personally (unilateral changes, indemnity, US arbitration). Stay on MIT-licensed v5.
       - dependency-name: gradle/actions/setup-gradle
         update-types: ["version-update:semver-major"]
+
+  # AGP, Kotlin, AndroidX, OkHttp, protobuf: all in android/gradle/libs.versions.toml.
+  # One grouped PR a month for minor and patch bumps; majors arrive one by one so each
+  # can be read on its own (an AGP or Kotlin major often needs code changes).
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: monthly
+    groups:
+      gradle-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  # Only the documentation site (mkdocs-material, pinned in requirements-site.txt).
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
