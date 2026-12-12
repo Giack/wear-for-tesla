@@ -9,6 +9,8 @@
 
 A free, open-source Wear OS app that shows your Tesla's state and sends it commands from your wrist. **Bluetooth mode** is the default: the watch talks to the car directly, with its own BLE key, and needs no Tesla account and no server. **Fleet mode** is optional remote control through a Developer app you register yourself.
 
+<p align="center"><img src="docs/assets/tour.gif" width="240" alt="Tour of the watch app: home screen, Tile, hold to confirm, climate, a command armed for When nearby, battery complication"></p>
+
 > **Not affiliated with Tesla, Inc. or Google LLC.** This is an independent project. Tesla, Model 3 and Model Y are trademarks of Tesla, Inc. Wear OS is a trademark of Google LLC. [Disclaimer](https://giack.github.io/wear-for-tesla/disclaimer/).
 
 **[Download the latest APK](https://github.com/Giack/wear-for-tesla/releases/latest)** · [Install guide](https://giack.github.io/wear-for-tesla/install/) · [Add to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Giack/wear-for-tesla)
