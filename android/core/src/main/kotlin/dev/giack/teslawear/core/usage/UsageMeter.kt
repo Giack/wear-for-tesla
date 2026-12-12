@@ -35,7 +35,9 @@ class UsageMeter(
 
     @Synchronized
     fun counts(): UsageCounts {
-        val month = MONTH.format(Instant.ofEpochMilli(nowMs()))
+        // Explicit type: format() is a Java call, and from Kotlin 2.5 a platform-typed operand of == no longer
+        // smart-casts `stored` to non-null.
+        val month: String = MONTH.format(Instant.ofEpochMilli(nowMs()))
         val stored = store.load()
         return if (stored?.month == month) stored else UsageCounts(month, 0, 0, 0)
     }
