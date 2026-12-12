@@ -113,6 +113,20 @@
     <string name="complication_unlocked">Aperta</string>
     <string name="complication_no_data">Nessun dato</string>
     <string name="complication_asleep">In sospensione</string>
+    <!-- Closures complication and the frunk, trunk, port and charging shortcuts. -->
+    <string name="complication_open">Aperto</string>
+    <string name="complication_closed">Chiuso</string>
+    <string name="complication_closures_label">Chiusure</string>
+    <string name="complication_closures_description">Chiusure, %1$s</string>
+    <string name="complication_closures_open_spoken">Aperti: %1$s</string>
+    <string name="complication_command_frunk_label">Frunk</string>
+    <string name="complication_command_trunk_label">Baule</string>
+    <string name="complication_command_charge_port_label">Sportello di ricarica</string>
+    <string name="complication_command_charging_label">Ricarica</string>
+    <string name="complication_command_frunk_description">Frunk, %1$s</string>
+    <string name="complication_command_trunk_description">Baule, %1$s</string>
+    <string name="complication_command_charge_port_description">Sportello di ricarica, %1$s</string>
+    <string name="complication_command_charging_description">Ricarica, %1$s</string>
     <!-- Car battery complication: range and charging. Keep this block together. -->
     <string name="complication_battery_range_km">%1$d km</string>
     <string name="complication_battery_charging">In carica</string>

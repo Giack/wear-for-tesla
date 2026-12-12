@@ -27,6 +27,11 @@ class ComplicationPolicyTest {
             "LockCommandComplicationService" to "@string/complication_command_lock_label",
             "ClimateCommandComplicationService" to "@string/complication_command_climate_label",
             "SentryCommandComplicationService" to "@string/complication_command_sentry_label",
+            "ClosuresComplicationService" to "@string/complication_closures_label",
+            "FrunkCommandComplicationService" to "@string/complication_command_frunk_label",
+            "TrunkCommandComplicationService" to "@string/complication_command_trunk_label",
+            "ChargePortCommandComplicationService" to "@string/complication_command_charge_port_label",
+            "ChargingCommandComplicationService" to "@string/complication_command_charging_label",
         )
         providers.forEach { (service, label) ->
             val block = xml.substringAfter("android:name=\".complication.$service\"").substringBefore("</service>")
@@ -56,7 +61,7 @@ class ComplicationPolicyTest {
         assertTrue(content.contains("TimeDifferenceComplicationText"))
         assertTrue(content.contains("CountUpTimeReference"))
         // One import, and one call in each provider request path. Battery still uses that single read.
-        assertEquals(5, Regex("readComplicationSnapshot").findAll(sources).count())
+        assertEquals(6, Regex("readComplicationSnapshot").findAll(sources).count())
     }
 
     @Test fun complicationSourcesOnlyReadTheStoredSnapshot() {
@@ -72,7 +77,8 @@ class ComplicationPolicyTest {
         val sources = root.walkTopDown().filter { it.name == "ComplicationServices.kt" }.single().readText()
         assertTrue(sources.contains("readComplicationSnapshot"))
         assertFalse(sources.contains("provisioned()"))
-        // One import, and one call in each of the four provider request paths.
-        assertEquals(5, Regex("readComplicationSnapshot").findAll(sources).count())
+        // One import, and one call in each of the five provider request paths
+        // (battery, climate, lock status, closures, and the shared quick-command base).
+        assertEquals(6, Regex("readComplicationSnapshot").findAll(sources).count())
     }
 }

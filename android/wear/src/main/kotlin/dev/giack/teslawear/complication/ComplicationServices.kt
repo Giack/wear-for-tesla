@@ -73,18 +73,31 @@ internal fun renderStatus(
     }
 }
 
-private fun ComplicationTap.requestCode(): Int = when (this) {
+/**
+ * One request code per action. A PendingIntent is matched without its extras, so two commands
+ * sharing a code would share one intent, and FLAG_UPDATE_CURRENT would point both taps at the
+ * last action written.
+ */
+internal fun ComplicationTap.requestCode(): Int = when (this) {
     ComplicationTap.OpenApp -> 0
-    is ComplicationTap.HoldToConfirm -> when (action) {
-        QuickAction.CLIMATE -> 1
-        QuickAction.LOCK -> 3
-        QuickAction.SENTRY -> 5
-        else -> 6
-    }
+    is ComplicationTap.HoldToConfirm -> 1 + action.ordinal
 }
 
-private fun preview(locked: Boolean? = null, climateOn: Boolean? = null, sentryOn: Boolean? = null, insideTempC: Float? = null) =
-    Snapshot(locked = locked, climateOn = climateOn, sentryOn = sentryOn, insideTempC = insideTempC, updatedAtMs = 0, channel = Channel.BLE)
+private fun preview(
+    locked: Boolean? = null,
+    climateOn: Boolean? = null,
+    sentryOn: Boolean? = null,
+    insideTempC: Float? = null,
+    frunkOpen: Boolean? = null,
+    trunkOpen: Boolean? = null,
+    windowsOpen: Boolean? = null,
+    chargePortOpen: Boolean? = null,
+    charging: Boolean? = null,
+) = Snapshot(
+    locked = locked, climateOn = climateOn, sentryOn = sentryOn, insideTempC = insideTempC,
+    frunkOpen = frunkOpen, trunkOpen = trunkOpen, windowsOpen = windowsOpen,
+    chargePortOpen = chargePortOpen, charging = charging, updatedAtMs = 0, channel = Channel.BLE,
+)
 
 /**
  * Battery: a 0–100 ring with the percentage, a short percentage, and a long line with range,
@@ -158,7 +171,19 @@ class LockStatusComplicationService : SuspendingComplicationDataSourceService() 
         renderStatus(this, type, lockStatusContent(s), R.string.complication_lock_status_description)
 }
 
-/** Lock, climate and Sentry shortcuts. Each tap opens hold-to-confirm for that [QuickAction] only. */
+/** Frunk, trunk and windows: closed, or which is open. A tap opens the app and does not start a command. */
+class ClosuresComplicationService : SuspendingComplicationDataSourceService() {
+    override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? =
+        render(request.complicationType, readComplicationSnapshot(applicationContext.graph.snapshots))
+
+    override fun getPreviewData(type: ComplicationType): ComplicationData? =
+        render(type, preview(frunkOpen = false, trunkOpen = false, windowsOpen = false))
+
+    private fun render(type: ComplicationType, s: Snapshot?): ComplicationData? =
+        renderStatus(this, type, closuresContent(s), R.string.complication_closures_description)
+}
+
+/** Quick-command shortcuts. Each tap opens hold-to-confirm for that [QuickAction] only. */
 abstract class QuickCommandComplicationService : SuspendingComplicationDataSourceService() {
     protected abstract val action: QuickAction
 
@@ -177,6 +202,10 @@ abstract class QuickCommandComplicationService : SuspendingComplicationDataSourc
         QuickAction.LOCK -> preview(locked = true)
         QuickAction.CLIMATE -> preview(climateOn = true)
         QuickAction.SENTRY -> preview(sentryOn = true)
+        QuickAction.FRUNK -> preview(frunkOpen = false)
+        QuickAction.TRUNK -> preview(trunkOpen = false)
+        QuickAction.CHARGE_PORT -> preview(chargePortOpen = false)
+        QuickAction.CHARGING -> preview(charging = true)
         else -> preview()
     }
 }
@@ -196,6 +225,26 @@ class SentryCommandComplicationService : QuickCommandComplicationService() {
     override val descriptionRes = R.string.complication_command_sentry_description
 }
 
+class FrunkCommandComplicationService : QuickCommandComplicationService() {
+    override val action = QuickAction.FRUNK
+    override val descriptionRes = R.string.complication_command_frunk_description
+}
+
+class TrunkCommandComplicationService : QuickCommandComplicationService() {
+    override val action = QuickAction.TRUNK
+    override val descriptionRes = R.string.complication_command_trunk_description
+}
+
+class ChargePortCommandComplicationService : QuickCommandComplicationService() {
+    override val action = QuickAction.CHARGE_PORT
+    override val descriptionRes = R.string.complication_command_charge_port_description
+}
+
+class ChargingCommandComplicationService : QuickCommandComplicationService() {
+    override val action = QuickAction.CHARGING
+    override val descriptionRes = R.string.complication_command_charging_description
+}
+
 object ComplicationUpdates {
     val services: List<Class<out SuspendingComplicationDataSourceService>> = listOf(
         BatteryComplicationService::class.java,
@@ -204,6 +253,11 @@ object ComplicationUpdates {
         LockCommandComplicationService::class.java,
         ClimateCommandComplicationService::class.java,
         SentryCommandComplicationService::class.java,
+        ClosuresComplicationService::class.java,
+        FrunkCommandComplicationService::class.java,
+        TrunkCommandComplicationService::class.java,
+        ChargePortCommandComplicationService::class.java,
+        ChargingCommandComplicationService::class.java,
     )
 
     fun requestAll(context: Context) {

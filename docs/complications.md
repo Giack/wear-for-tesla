@@ -14,8 +14,17 @@ The battery complication can fill a ring, a short text slot or a long text slot.
 | **Lock** | Locked or unlocked | Hold to confirm lock or unlock |
 | **Climate** | On or off | Hold to confirm climate |
 | **Sentry** | On or off | Hold to confirm sentry |
+| **Closures** | Closed when the frunk, trunk and windows are all closed. Open when any of them is, and the screen reader names which | Opens the app |
+| **Frunk** | Open or closed | Hold to confirm open frunk |
+| **Trunk** | Open or closed | Hold to confirm open or close trunk |
+| **Charge port** | Open or closed | Hold to confirm open or close charge port |
+| **Charging** | On or off | Hold to confirm start or stop charging |
 
 **Car climate** is the temperature. **Climate** is the on/off shortcut. Lock status and **Lock** show the same words. Lock status only opens the app. **Lock** opens hold to confirm, and that screen names the exact action (lock or unlock) before anything is sent.
+
+**Closures** leaves out the doors and the charge port. The watch has no door state, and the port is open whenever the car charges. It shows Closed only when all three are known to be closed. If one of them was never reported, it shows a dash.
+
+The frunk only opens. Its shortcut opens hold to confirm for Open frunk even when the face already says Open.
 
 ![Utility watch face with Sentry, lock status and climate](assets/screens/complications.png)
 
@@ -33,7 +42,7 @@ With no saved reading the slot shows a dash.
 
 ## No data, or the car is asleep
 
-A dash means the watch is not claiming a state. That is what you see before the first reading, when a field was never reported, and when the car is asleep. Lock, climate and sentry from before the car fell asleep stay hidden: that reading can be wrong, and a complication will not show it as current. The icon is a dash as well, not a closed lock, a fan or a shield.
+A dash means the watch is not claiming a state. That is what you see before the first reading, when a field was never reported, and when the car is asleep. Lock, climate, sentry, closures and charging from before the car fell asleep stay hidden: that reading can be wrong, and a complication will not show it as current. The icon is a dash as well, not a closed lock, a fan, a shield or a plug.
 
 The battery complication keeps the last charge, range and charging state the watch recorded. Those figures do not flip while the car sleeps the way the lock can. The long slot shows how old they are.
 

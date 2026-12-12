@@ -4,6 +4,16 @@ Notes written by hand for changes that need more than a pull request title: what
 
 A section heading is exactly the tag (`## v0.8.0`), so the workflow can find it.
 
+## v0.9.0
+
+### Upgrading
+
+- Nothing to do. Install the new APK over the old one. To use the new complications, add them from the watch face editor.
+
+### Added
+
+- Five complications: **Closures** (frunk, trunk and windows: closed, or open with the screen reader naming which), and shortcuts for **Frunk**, **Trunk**, **Charge port** and **Charging**. Like the other shortcuts, a tap opens hold to confirm and sends nothing on its own. Showing them does not wake the car. See [Complications](docs/complications.md).
+
 ## v0.8.0
 
 ### Upgrading

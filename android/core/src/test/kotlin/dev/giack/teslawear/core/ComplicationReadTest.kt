@@ -34,7 +34,16 @@ class ComplicationReadTest {
         assertTrue(ble.runner.executed.isEmpty())
     }
 
-    @Test fun complicationCommandsAreLockClimateAndSentry() {
-        assertEquals(listOf(QuickAction.LOCK, QuickAction.CLIMATE, QuickAction.SENTRY), COMPLICATION_COMMANDS)
+    @Test fun complicationCommandsAreTheStatefulOnes() {
+        assertEquals(
+            listOf(
+                QuickAction.LOCK, QuickAction.CLIMATE, QuickAction.SENTRY,
+                QuickAction.FRUNK, QuickAction.TRUNK, QuickAction.CHARGE_PORT, QuickAction.CHARGING,
+            ),
+            COMPLICATION_COMMANDS,
+        )
+        // The driver door needs Fleet, and horn and lights have no state to show on a face.
+        assertTrue(COMPLICATION_COMMANDS.none { it.requiresFleet })
+        assertTrue(COMPLICATION_COMMANDS.none { it == QuickAction.HORN || it == QuickAction.LIGHTS })
     }
 }

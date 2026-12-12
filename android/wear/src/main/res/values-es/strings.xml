@@ -122,6 +122,20 @@
     <string name="complication_unlocked">Abierto</string>
     <string name="complication_no_data">Sin datos</string>
     <string name="complication_asleep">Dormido</string>
+    <!-- Closures complication and the frunk, trunk, port and charging shortcuts. -->
+    <string name="complication_open">Abierto</string>
+    <string name="complication_closed">Cerrado</string>
+    <string name="complication_closures_label">Cierres</string>
+    <string name="complication_closures_description">Cierres, %1$s</string>
+    <string name="complication_closures_open_spoken">Abiertos: %1$s</string>
+    <string name="complication_command_frunk_label">Frunk</string>
+    <string name="complication_command_trunk_label">Maletero</string>
+    <string name="complication_command_charge_port_label">Puerto de carga</string>
+    <string name="complication_command_charging_label">Carga</string>
+    <string name="complication_command_frunk_description">Frunk, %1$s</string>
+    <string name="complication_command_trunk_description">Maletero, %1$s</string>
+    <string name="complication_command_charge_port_description">Puerto de carga, %1$s</string>
+    <string name="complication_command_charging_description">Carga, %1$s</string>
     <!-- Car battery complication: range and charging. Keep this block together. -->
     <string name="complication_battery_range_km">%1$d km</string>
     <string name="complication_battery_charging">Cargando</string>
