@@ -2,6 +2,7 @@ package dev.giack.teslawear.complication
 
 import dev.giack.teslawear.R
 import dev.giack.teslawear.core.Age
+import dev.giack.teslawear.core.COMPLICATION_COMMANDS
 import dev.giack.teslawear.core.Channel
 import dev.giack.teslawear.core.QuickAction
 import dev.giack.teslawear.core.Snapshot
@@ -26,11 +27,19 @@ class ComplicationContentTest {
         inside: Float? = null,
         asleep: Boolean? = null,
         charging: Boolean? = null,
+        frunk: Boolean? = null,
+        trunk: Boolean? = null,
+        windows: Boolean? = null,
+        port: Boolean? = null,
         updatedAtMs: Long = 0,
     ) = Snapshot(
         batteryPct = battery, rangeKm = range, locked = locked, climateOn = climateOn, sentryOn = sentryOn,
-        insideTempC = inside, asleep = asleep, charging = charging, updatedAtMs = updatedAtMs, channel = Channel.CLOUD,
+        insideTempC = inside, asleep = asleep, charging = charging, frunkOpen = frunk, trunkOpen = trunk,
+        windowsOpen = windows, chargePortOpen = port, updatedAtMs = updatedAtMs, channel = Channel.CLOUD,
     )
+
+    private val open = text(R.string.complication_open)
+    private val closed = text(R.string.complication_closed)
 
     private val dash = UiText.Raw("--")
     private val bolt = UiText.Raw("\u26A1")
@@ -210,14 +219,17 @@ class ComplicationContentTest {
     }
 
     @Test fun commandComplicationsAreNeutralWithoutDataOrWhileAsleep() {
-        listOf(QuickAction.LOCK, QuickAction.CLIMATE, QuickAction.SENTRY).forEach { action ->
+        COMPLICATION_COMMANDS.forEach { action ->
             val missing = commandComplicationContent(action, null)
             assertEquals(dash, missing.shortText)
             assertEquals(StatusGlyph.UNKNOWN, missing.glyph)
             assertEquals(text(R.string.complication_no_data), missing.spoken)
             assertEquals(ComplicationTap.HoldToConfirm(action), missing.tap)
 
-            val asleep = commandComplicationContent(action, snap(locked = false, climateOn = true, sentryOn = true, asleep = true))
+            val asleep = commandComplicationContent(
+                action,
+                snap(locked = false, climateOn = true, sentryOn = true, frunk = true, trunk = true, port = true, charging = true, asleep = true),
+            )
             assertEquals(dash, asleep.shortText)
             assertEquals(StatusGlyph.UNKNOWN, asleep.glyph)
             assertEquals(text(R.string.complication_asleep), asleep.spoken)
@@ -230,8 +242,96 @@ class ComplicationContentTest {
         }
     }
 
-    @Test fun aCommandOutsideTheThreeDoesNotConfirm() {
-        val shown = commandComplicationContent(QuickAction.FRUNK, snap(locked = true))
+    @Test fun frunkTrunkAndPortShowOpenOrClosedAndConfirmTheirOwnCommand() {
+        listOf(
+            Triple(QuickAction.FRUNK, StatusGlyph.FRUNK, R.drawable.ic_frunk),
+            Triple(QuickAction.TRUNK, StatusGlyph.TRUNK, R.drawable.ic_trunk),
+            Triple(QuickAction.CHARGE_PORT, StatusGlyph.PLUG, R.drawable.ic_plug),
+        ).forEach { (action, glyph, drawable) ->
+            fun of(value: Boolean) = when (action) {
+                QuickAction.FRUNK -> snap(frunk = value)
+                QuickAction.TRUNK -> snap(trunk = value)
+                else -> snap(port = value)
+            }
+            val opened = commandComplicationContent(action, of(true))
+            assertEquals(action.name, open, opened.shortText)
+            assertEquals(action.name, glyph, opened.glyph)
+            assertEquals(action.name, drawable, glyphDrawable(opened.glyph))
+            assertEquals(action.name, ComplicationTap.HoldToConfirm(action), opened.tap)
+
+            val shut = commandComplicationContent(action, of(false))
+            assertEquals(action.name, closed, shut.shortText)
+            assertEquals(action.name, ComplicationTap.HoldToConfirm(action), shut.tap)
+        }
+    }
+
+    @Test fun anotherCarsFieldDoesNotStandInForTheFrunk() {
+        // The trunk being open says nothing about the frunk.
+        val shown = commandComplicationContent(QuickAction.FRUNK, snap(trunk = true))
+        assertEquals(dash, shown.shortText)
+        assertEquals(StatusGlyph.UNKNOWN, shown.glyph)
+    }
+
+    @Test fun chargingCommandShowsOnOffAndConfirmsCharging() {
+        val on = commandComplicationContent(QuickAction.CHARGING, snap(charging = true))
+        assertEquals(text(R.string.complication_on), on.shortText)
+        assertEquals(StatusGlyph.BATTERY, on.glyph)
+        assertEquals(R.drawable.ic_battery, glyphDrawable(on.glyph))
+        assertEquals(ComplicationTap.HoldToConfirm(QuickAction.CHARGING), on.tap)
+
+        val off = commandComplicationContent(QuickAction.CHARGING, snap(charging = false))
+        assertEquals(text(R.string.complication_off), off.shortText)
+        assertEquals(ComplicationTap.HoldToConfirm(QuickAction.CHARGING), off.tap)
+    }
+
+    @Test fun closuresAreClosedOnlyWhenFrunkTrunkAndWindowsAreAllKnownClosed() {
+        val shut = closuresContent(snap(frunk = false, trunk = false, windows = false))
+        assertEquals(closed, shut.shortText)
+        assertEquals(closed, shut.spoken)
+        assertEquals(StatusGlyph.DOOR, shut.glyph)
+        assertEquals(R.drawable.ic_door, glyphDrawable(shut.glyph))
+        assertEquals(ComplicationTap.OpenApp, shut.tap)
+
+        // One unknown closure is not "Closed".
+        val partly = closuresContent(snap(frunk = false, trunk = false))
+        assertEquals(dash, partly.shortText)
+        assertEquals(StatusGlyph.UNKNOWN, partly.glyph)
+        assertEquals(text(R.string.complication_no_data), partly.spoken)
+    }
+
+    @Test fun closuresNameWhatIsOpen() {
+        val shown = closuresContent(snap(frunk = true, trunk = false, windows = true))
+        assertEquals(open, shown.shortText)
+        assertEquals(StatusGlyph.DOOR, shown.glyph)
+        assertEquals(
+            text(
+                R.string.complication_closures_open_spoken,
+                UiText.Joined(listOf(text(R.string.action_frunk), text(R.string.action_windows)), ", "),
+            ),
+            shown.spoken,
+        )
+        // An open trunk is enough even when the rest is unknown.
+        assertEquals(open, closuresContent(snap(trunk = true)).shortText)
+        // The charge port does not count: it is open whenever the car charges.
+        assertEquals(closed, closuresContent(snap(frunk = false, trunk = false, windows = false, port = true)).shortText)
+    }
+
+    @Test fun closuresAreNeutralWithoutDataOrWhileAsleep() {
+        assertEquals(text(R.string.complication_no_data), closuresContent(null).spoken)
+        val asleep = closuresContent(snap(frunk = true, asleep = true))
+        assertEquals(dash, asleep.shortText)
+        assertEquals(text(R.string.complication_asleep), asleep.spoken)
+        assertEquals(ComplicationTap.OpenApp, asleep.tap)
+    }
+
+    @Test fun eachConfirmTapHasItsOwnRequestCode() {
+        // Extras do not tell PendingIntents apart, so a shared code would send one tap to another command.
+        val codes = QuickAction.entries.map { ComplicationTap.HoldToConfirm(it).requestCode() } + ComplicationTap.OpenApp.requestCode()
+        assertEquals(codes.size, codes.toSet().size)
+    }
+
+    @Test fun aCommandOutsideTheListDoesNotConfirm() {
+        val shown = commandComplicationContent(QuickAction.HORN, snap(locked = true))
         assertEquals(ComplicationTap.OpenApp, shown.tap)
         assertEquals(dash, shown.shortText)
     }
@@ -243,6 +343,11 @@ class ComplicationContentTest {
         assertEquals(ComplicationTap.HoldToConfirm(QuickAction.LOCK), complicationTap(ComplicationSlot.LOCK_COMMAND))
         assertEquals(ComplicationTap.HoldToConfirm(QuickAction.CLIMATE), complicationTap(ComplicationSlot.CLIMATE_COMMAND))
         assertEquals(ComplicationTap.HoldToConfirm(QuickAction.SENTRY), complicationTap(ComplicationSlot.SENTRY_COMMAND))
+        assertEquals(ComplicationTap.OpenApp, complicationTap(ComplicationSlot.CLOSURES))
+        assertEquals(ComplicationTap.HoldToConfirm(QuickAction.FRUNK), complicationTap(ComplicationSlot.FRUNK_COMMAND))
+        assertEquals(ComplicationTap.HoldToConfirm(QuickAction.TRUNK), complicationTap(ComplicationSlot.TRUNK_COMMAND))
+        assertEquals(ComplicationTap.HoldToConfirm(QuickAction.CHARGE_PORT), complicationTap(ComplicationSlot.CHARGE_PORT_COMMAND))
+        assertEquals(ComplicationTap.HoldToConfirm(QuickAction.CHARGING), complicationTap(ComplicationSlot.CHARGING_COMMAND))
     }
 }
 

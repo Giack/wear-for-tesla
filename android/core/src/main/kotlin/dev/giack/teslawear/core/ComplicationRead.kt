@@ -7,6 +7,7 @@ package dev.giack.teslawear.core
  */
 val COMPLICATION_COMMANDS: List<QuickAction> = listOf(
     QuickAction.LOCK, QuickAction.CLIMATE, QuickAction.SENTRY,
+    QuickAction.FRUNK, QuickAction.TRUNK, QuickAction.CHARGE_PORT, QuickAction.CHARGING,
 )
 
 /**

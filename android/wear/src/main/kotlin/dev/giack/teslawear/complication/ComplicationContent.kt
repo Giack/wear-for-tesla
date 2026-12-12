@@ -42,6 +42,11 @@ enum class ComplicationSlot {
     LOCK_COMMAND,
     CLIMATE_COMMAND,
     SENTRY_COMMAND,
+    FRUNK_COMMAND,
+    TRUNK_COMMAND,
+    CHARGE_PORT_COMMAND,
+    CHARGING_COMMAND,
+    CLOSURES,
 }
 
 /** What a tap does. Neither value sends a command. */
@@ -51,7 +56,7 @@ sealed class ComplicationTap {
 }
 
 /** Icon for a status or command complication. [UNKNOWN] is a dash, not a lock, fan or shield. */
-enum class StatusGlyph { LOCKED, UNLOCKED, FAN, SENTRY, UNKNOWN }
+enum class StatusGlyph { LOCKED, UNLOCKED, FAN, SENTRY, FRUNK, TRUNK, PLUG, BATTERY, DOOR, UNKNOWN }
 
 /**
  * Short text is what the watch face draws. [spoken] is the longer phrase in the content description,
@@ -65,11 +70,15 @@ data class StatusComplication(
 )
 
 fun complicationTap(slot: ComplicationSlot): ComplicationTap = when (slot) {
-    ComplicationSlot.BATTERY, ComplicationSlot.LOCK_STATUS -> ComplicationTap.OpenApp
+    ComplicationSlot.BATTERY, ComplicationSlot.LOCK_STATUS, ComplicationSlot.CLOSURES -> ComplicationTap.OpenApp
     ComplicationSlot.CLIMATE -> ComplicationTap.HoldToConfirm(QuickAction.CLIMATE)
     ComplicationSlot.LOCK_COMMAND -> ComplicationTap.HoldToConfirm(QuickAction.LOCK)
     ComplicationSlot.CLIMATE_COMMAND -> ComplicationTap.HoldToConfirm(QuickAction.CLIMATE)
     ComplicationSlot.SENTRY_COMMAND -> ComplicationTap.HoldToConfirm(QuickAction.SENTRY)
+    ComplicationSlot.FRUNK_COMMAND -> ComplicationTap.HoldToConfirm(QuickAction.FRUNK)
+    ComplicationSlot.TRUNK_COMMAND -> ComplicationTap.HoldToConfirm(QuickAction.TRUNK)
+    ComplicationSlot.CHARGE_PORT_COMMAND -> ComplicationTap.HoldToConfirm(QuickAction.CHARGE_PORT)
+    ComplicationSlot.CHARGING_COMMAND -> ComplicationTap.HoldToConfirm(QuickAction.CHARGING)
 }
 
 @DrawableRes
@@ -78,6 +87,11 @@ fun glyphDrawable(glyph: StatusGlyph): Int = when (glyph) {
     StatusGlyph.UNLOCKED -> R.drawable.ic_unlock
     StatusGlyph.FAN -> R.drawable.ic_fan
     StatusGlyph.SENTRY -> R.drawable.ic_sentry
+    StatusGlyph.FRUNK -> R.drawable.ic_frunk
+    StatusGlyph.TRUNK -> R.drawable.ic_trunk
+    StatusGlyph.PLUG -> R.drawable.ic_plug
+    StatusGlyph.BATTERY -> R.drawable.ic_battery
+    StatusGlyph.DOOR -> R.drawable.ic_door
     StatusGlyph.UNKNOWN -> R.drawable.ic_unknown
 }
 
@@ -174,9 +188,10 @@ fun lockStatusContent(s: Snapshot?): StatusComplication {
 }
 
 /**
- * Lock, climate or Sentry as a shortcut. The text is the known state (locked, on, off), never the
+ * A quick command as a shortcut. The text is the known state (locked, on, open, closed), never the
  * command that a tap would send: that name is on the hold-to-confirm screen.
  * Climate here is on/off. The cabin temperature stays on [climateComplication].
+ * The frunk only opens, so its tap confirms "Open frunk" whatever the state says.
  */
 fun commandComplicationContent(action: QuickAction, s: Snapshot?): StatusComplication {
     val tap = if (action in COMPLICATION_COMMANDS) ComplicationTap.HoldToConfirm(action) else ComplicationTap.OpenApp
@@ -185,6 +200,39 @@ fun commandComplicationContent(action: QuickAction, s: Snapshot?): StatusComplic
         QuickAction.LOCK -> state(s.locked, text(R.string.complication_locked), text(R.string.complication_unlocked), StatusGlyph.LOCKED, StatusGlyph.UNLOCKED, s, tap)
         QuickAction.CLIMATE -> state(s.climateOn, text(R.string.complication_on), text(R.string.complication_off), StatusGlyph.FAN, StatusGlyph.FAN, s, tap)
         QuickAction.SENTRY -> state(s.sentryOn, text(R.string.complication_on), text(R.string.complication_off), StatusGlyph.SENTRY, StatusGlyph.SENTRY, s, tap)
+        QuickAction.FRUNK -> state(s.frunkOpen, OPEN, CLOSED, StatusGlyph.FRUNK, StatusGlyph.FRUNK, s, tap)
+        QuickAction.TRUNK -> state(s.trunkOpen, OPEN, CLOSED, StatusGlyph.TRUNK, StatusGlyph.TRUNK, s, tap)
+        QuickAction.CHARGE_PORT -> state(s.chargePortOpen, OPEN, CLOSED, StatusGlyph.PLUG, StatusGlyph.PLUG, s, tap)
+        QuickAction.CHARGING -> state(s.charging, text(R.string.complication_on), text(R.string.complication_off), StatusGlyph.BATTERY, StatusGlyph.BATTERY, s, tap)
+        else -> neutral(s, tap)
+    }
+}
+
+private val OPEN = text(R.string.complication_open)
+private val CLOSED = text(R.string.complication_closed)
+
+/**
+ * Frunk, trunk and windows together. "Closed" only when all three are known to be closed; any one
+ * open shows "Open", and the spoken text names which. Doors and the charge port are left out: the
+ * snapshot has no door state, and the port is open whenever the car charges. A tap opens the app.
+ */
+fun closuresContent(s: Snapshot?): StatusComplication {
+    val tap = complicationTap(ComplicationSlot.CLOSURES)
+    if (s == null || s.asleep == true) return neutral(s, tap)
+    val closures = listOf(
+        s.frunkOpen to text(R.string.action_frunk),
+        s.trunkOpen to text(R.string.action_trunk),
+        s.windowsOpen to text(R.string.action_windows),
+    )
+    val open = closures.filter { it.first == true }.map { it.second }
+    return when {
+        open.isNotEmpty() -> StatusComplication(
+            OPEN,
+            text(R.string.complication_closures_open_spoken, UiText.Joined(open, ", ")),
+            StatusGlyph.DOOR,
+            tap,
+        )
+        closures.all { it.first == false } -> StatusComplication(CLOSED, CLOSED, StatusGlyph.DOOR, tap)
         else -> neutral(s, tap)
     }
 }
