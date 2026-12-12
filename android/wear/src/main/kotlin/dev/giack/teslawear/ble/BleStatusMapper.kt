@@ -5,6 +5,7 @@ import com.tesla.generated.carserver.vehicle.Vehicle
 import com.tesla.generated.vcsec.Vcsec
 import dev.giack.teslawear.core.Channel
 import dev.giack.teslawear.core.Snapshot
+import dev.giack.teslawear.core.chargeDoneAt
 import kotlin.math.roundToInt
 
 /** Maps BLE status replies to snapshots (fields not reported stay null). */
@@ -57,6 +58,12 @@ object BleStatusMapper {
             setTempC = if (climate.hasDriverTempSetting()) climate.driverTempSetting else null,
             chargePortOpen = if (charge.hasChargePortDoorOpen()) charge.chargePortDoorOpen else null,
             charging = if (charge.hasChargingState()) charge.chargingState.hasCharging() else null,
+            chargeLimitPct = if (charge.hasChargeLimitSoc()) charge.chargeLimitSoc else null,
+            chargeDoneAtMs = if (charge.hasChargingState() && charge.chargingState.hasCharging()) {
+                chargeDoneAt(minutesToLimit(charge), nowMs)
+            } else {
+                null
+            },
             sentryOn = sentryOn(closures),
             windowsOpen = if (windows.isEmpty()) null else windows.any { it },
             trunkOpen = if (closures.hasDoorOpenTrunkRear()) closures.doorOpenTrunkRear else null,
@@ -64,6 +71,13 @@ object BleStatusMapper {
             updatedAtMs = nowMs,
             channel = Channel.BLE,
         )
+    }
+
+    /** Minutes to the charge limit; older firmware only fills the full-charge field. */
+    private fun minutesToLimit(charge: Vehicle.ChargeState): Int? = when {
+        charge.hasMinutesToChargeLimit() -> charge.minutesToChargeLimit
+        charge.hasMinutesToFullCharge() -> charge.minutesToFullCharge
+        else -> null
     }
 
     /** Off is sentry disabled. Armed, idle, aware, panic and quiet all mean it is on. */

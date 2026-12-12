@@ -54,6 +54,28 @@ class HomeControllerTest {
         assertEquals(text(R.string.home_updated, text(R.string.age_minutes, 3)), c.ui.value.updated)
     }
 
+    @Test fun homeShowsTheChargeLimitAndWhenChargingEnds() = runTest {
+        val charging = snap.copy(charging = true, chargeLimitPct = 80, chargeDoneAtMs = now + 45 * 60_000)
+        val c = controller(stored = charging)
+        c.open()
+        assertEquals(
+            UiText.Joined(listOf(text(R.string.charge_limit, 80), text(R.string.charge_ready_at, UiText.Clock(now + 45 * 60_000))), " · "),
+            c.ui.value.chargeLine,
+        )
+    }
+
+    @Test fun homeShowsOnlyTheLimitWhenNotCharging() = runTest {
+        val c = controller(stored = snap.copy(charging = false, chargeLimitPct = 80, chargeDoneAtMs = now + 60_000))
+        c.open()
+        assertEquals(UiText.Joined(listOf(text(R.string.charge_limit, 80)), " · "), c.ui.value.chargeLine)
+    }
+
+    @Test fun homeHasNoChargeLineWithoutChargeData() = runTest {
+        val c = controller()
+        c.open()
+        assertEquals(null, c.ui.value.chargeLine)
+    }
+
     @Test fun openWithoutNewDataShowsTheStoredStateQuietly() = runTest {
         val c = controller()
         c.open()

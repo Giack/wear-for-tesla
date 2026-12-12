@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import dev.giack.teslawear.R
 import dev.giack.teslawear.core.Age
+import dev.giack.teslawear.core.ChargeInfo
 import dev.giack.teslawear.core.Progress
 import dev.giack.teslawear.core.QuickAction
 import dev.giack.teslawear.core.RouteOutcome
@@ -15,6 +16,10 @@ import dev.giack.teslawear.core.car.Paint
 import dev.giack.teslawear.core.setup.CarModel
 import dev.giack.teslawear.protocol.CommandResult
 import dev.giack.teslawear.protocol.VehicleCommand
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 /**
  * Text chosen by controllers and resolved against the current locale only when drawn, so the
@@ -26,16 +31,35 @@ sealed interface UiText {
     /** Text that is not translated: values from the car or the system, such as fault names. */
     data class Raw(val text: String) : UiText
     data class Joined(val parts: List<UiText>, val separator: String) : UiText
+    /** A time of day in the watch's locale and time zone, such as 15:40. */
+    data class Clock(val epochMs: Long) : UiText
 
     fun resolve(res: Resources): String = when (this) {
         is Res -> res.getString(id, *args.map { if (it is UiText) it.resolve(res) else it }.toTypedArray())
         is Plural -> res.getQuantityString(id, count, count)
         is Raw -> text
         is Joined -> parts.joinToString(separator) { it.resolve(res) }
+        is Clock -> DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+            .withLocale(res.configuration.locales[0])
+            .withZone(ZoneId.systemDefault())
+            .format(Instant.ofEpochMilli(epochMs))
     }
 }
 
 fun text(@StringRes id: Int, vararg args: Any): UiText = UiText.Res(id, args.toList())
+
+/**
+ * The charge line under the battery: the limit, and while charging the time it should get there.
+ * Null when the car has reported neither.
+ */
+fun chargeText(info: ChargeInfo?): UiText? {
+    if (info == null) return null
+    val parts = listOfNotNull(
+        info.limitPct?.let { text(R.string.charge_limit, it) },
+        info.doneAtMs?.let { text(R.string.charge_ready_at, UiText.Clock(it)) },
+    )
+    return if (parts.isEmpty()) null else UiText.Joined(parts, " · ")
+}
 
 fun lines(vararg parts: UiText?): UiText = UiText.Joined(parts.filterNotNull(), "\n")
 

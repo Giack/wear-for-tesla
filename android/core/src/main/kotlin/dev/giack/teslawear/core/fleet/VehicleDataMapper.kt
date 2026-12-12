@@ -2,6 +2,7 @@ package dev.giack.teslawear.core.fleet
 
 import dev.giack.teslawear.core.Channel
 import dev.giack.teslawear.core.Snapshot
+import dev.giack.teslawear.core.chargeDoneAt
 import dev.giack.teslawear.core.setup.CarModel
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -24,6 +25,7 @@ object VehicleDataMapper {
         val charge = response.obj("charge_state")
         val climate = response.obj("climate_state")
         val vehicle = response.obj("vehicle_state")
+        val charging = charge?.string("charging_state")?.let { it == "Charging" }
         val windows = listOf("fd_window", "fp_window", "rd_window", "rp_window").mapNotNull { vehicle?.int(it) }
         return Snapshot(
             batteryPct = charge?.int("battery_level"),
@@ -33,7 +35,10 @@ object VehicleDataMapper {
             insideTempC = climate?.double("inside_temp")?.toFloat(),
             setTempC = climate?.double("driver_temp_setting")?.toFloat(),
             chargePortOpen = charge?.bool("charge_port_door_open"),
-            charging = charge?.string("charging_state")?.let { it == "Charging" },
+            charging = charging,
+            chargeLimitPct = charge?.int("charge_limit_soc"),
+            // Fleet's minutes_to_full_charge counts to the charge limit, not to 100%.
+            chargeDoneAtMs = if (charging == true) chargeDoneAt(charge?.int("minutes_to_full_charge"), nowMs) else null,
             sentryOn = vehicle?.bool("sentry_mode"),
             windowsOpen = if (windows.isEmpty()) null else windows.any { it != 0 },
             trunkOpen = vehicle?.int("rt")?.let { it != 0 },

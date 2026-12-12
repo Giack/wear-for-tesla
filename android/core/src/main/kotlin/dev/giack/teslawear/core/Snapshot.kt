@@ -17,6 +17,13 @@ data class Snapshot(
     val setTempC: Float? = null,
     val chargePortOpen: Boolean? = null,
     val charging: Boolean? = null,
+    /** The charge limit the car is set to, in percent. */
+    val chargeLimitPct: Int? = null,
+    /**
+     * When the car expected to reach [chargeLimitPct], from the minutes it reported while charging.
+     * An absolute time, so an older reading still points at the same moment. Null when not charging.
+     */
+    val chargeDoneAtMs: Long? = null,
     /** Sentry mode is armed (any state other than off). Null when the car has not reported it. */
     val sentryOn: Boolean? = null,
     val windowsOpen: Boolean? = null,
@@ -51,6 +58,9 @@ data class Snapshot(
         setTempC = newer.setTempC ?: setTempC,
         chargePortOpen = newer.chargePortOpen ?: chargePortOpen,
         charging = newer.charging ?: charging,
+        chargeLimitPct = newer.chargeLimitPct ?: chargeLimitPct,
+        // A car that stopped charging has no finish time; one still charging keeps the last estimate.
+        chargeDoneAtMs = if (newer.charging == false) null else newer.chargeDoneAtMs ?: chargeDoneAtMs,
         sentryOn = newer.sentryOn ?: sentryOn,
         windowsOpen = newer.windowsOpen ?: windowsOpen,
         trunkOpen = newer.trunkOpen ?: trunkOpen,
