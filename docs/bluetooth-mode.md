@@ -66,3 +66,5 @@ You can check the new key on the car's screen under **Controls → Locks**.
 ## Removing the car
 
 **Settings → Remove car** (tap twice to confirm) deletes the BLE key, the car and anything imported for Fleet mode from the watch. It also clears an armed **When nearby** command and the system's consent to watch for the car. To remove the key from the car too, delete it on the car's screen under **Controls → Locks**.
+
+If the watch is lost, replaced or was reset, it can no longer delete anything: see [Lost, new or reinstalled watch](troubleshooting.md#lost-new-or-reinstalled-watch).

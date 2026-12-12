@@ -62,6 +62,26 @@ The [monthly budget](budget.md) is used up. Raise it in **Settings → API budge
 
 If an armed command does not run, or the watch says it could not see the car, see [When nearby — Troubleshooting](nearby.md#troubleshooting).
 
+## Lost, new or reinstalled watch
+
+The watch's BLE key is a **driver key**: whoever holds the watch near the car can lock, unlock and open it, like with a phone key. The private key lives only in that watch's Android Keystore, so it cannot be copied to a new watch, and nothing on the watch can revoke it once you no longer have the watch. The car is where you revoke it.
+
+### The watch is lost or stolen
+
+1. In the car, open **Controls → Locks**. The list shows every key the car accepts.
+2. Find the watch's key, tap the bin next to it, and confirm with the **Keycard** on the centre console when the car asks.
+3. If you used [Fleet mode](fleet-mode.md), the watch also held your Tesla sign-in. Remove the Cloud key from the same **Locks** list, and revoke the app's access to your Tesla account. To be sure the old tokens can no longer be used, also create a new client secret for your Developer app on [developer.tesla.com](https://developer.tesla.com).
+
+Until the key is deleted, anyone with the watch within Bluetooth range of the car can use it. A screen lock on the watch helps, but do not count on it.
+
+### You have a new watch
+
+Pair the new watch as if it were the first one ([Bluetooth mode](bluetooth-mode.md)). It creates its own key, so the car then lists two. If you still have the old watch, use **Settings → Remove car** on it first. Either way, delete the old watch's key under **Controls → Locks**.
+
+### You reinstalled the app or reset the watch
+
+Uninstalling the app, clearing its data or resetting the watch deletes the key from the watch, but the car still lists it. Pair again from the watch, which adds a new key, and delete the old one under **Controls → Locks**. If you cannot tell which entry is the old one, delete every watch key you do not recognise and pair once more.
+
 ## Installation
 
 ### `adb` can't find or keeps losing the watch
