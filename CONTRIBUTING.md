@@ -44,6 +44,7 @@ Project layout:
 - **Style:** match the code around you: naming, comment density (comments say *why*), small functions, no new dependency without a reason in the pull request.
 - **Text:** every user-visible string goes in `values/strings.xml` (English) and `values-it/strings.xml` (Italian). If you do not speak Italian, say so and the maintainer will translate. A further language is a new `values-xx/strings.xml`; see [Add a language](#add-a-language).
 - **Docs:** if behaviour changes, update `docs/` in the same pull request (`pip install -r requirements-site.txt && mkdocs build --strict`).
+- **Changelog:** if people must do something when they upgrade, or behaviour changes in a way a pull request title cannot say, add it under `## v<next version>` in [CHANGELOG.md](CHANGELOG.md). The release puts that section at the top of its notes.
 - **Commits:** imperative subject prefixed with the area, e.g. `BLE: retry the handshake once after a timeout`, body explaining why. One logical change per pull request.
 
 ## Add a language
