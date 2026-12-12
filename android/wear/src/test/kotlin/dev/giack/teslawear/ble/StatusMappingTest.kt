@@ -63,6 +63,27 @@ class StatusMappingTest {
         assertEquals(false, s.locked)
         assertEquals(true, s.frunkOpen)
         assertEquals(null, s.sentryOn)
+        assertEquals(null, s.chargeLimitPct)
+        assertEquals(null, s.chargeDoneAtMs)
+    }
+
+    @Test fun chargeLimitAndFinishMapWhileCharging() {
+        fun charge(charging: Boolean, build: Vehicle.ChargeState.Builder.() -> Unit): CarServer.Response {
+            val state = Vehicle.ChargeState.ChargingState.newBuilder().apply {
+                if (charging) setCharging(Common.Void.getDefaultInstance()) else setStopped(Common.Void.getDefaultInstance())
+            }
+            val c = Vehicle.ChargeState.newBuilder().setChargingState(state).apply(build)
+            return CarServer.Response.newBuilder().setVehicleData(Vehicle.VehicleData.newBuilder().setChargeState(c)).build()
+        }
+        val toLimit = BleStatusMapper.fromCarServer(charge(true) { setChargeLimitSoc(80).setMinutesToChargeLimit(45).setMinutesToFullCharge(90) }, nowMs = 1_000)!!
+        assertEquals(80, toLimit.chargeLimitPct)
+        assertEquals(1_000 + 45 * 60_000L, toLimit.chargeDoneAtMs)
+        // Older firmware only reports minutes to full charge.
+        val fullOnly = BleStatusMapper.fromCarServer(charge(true) { setMinutesToFullCharge(90) }, nowMs = 1_000)!!
+        assertEquals(1_000 + 90 * 60_000L, fullOnly.chargeDoneAtMs)
+        val stopped = BleStatusMapper.fromCarServer(charge(false) { setChargeLimitSoc(80).setMinutesToChargeLimit(45) }, nowMs = 1_000)!!
+        assertEquals(80, stopped.chargeLimitPct)
+        assertEquals(null, stopped.chargeDoneAtMs)
     }
 
     @Test fun sentryStateMapsFromClosures() {

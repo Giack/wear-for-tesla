@@ -136,7 +136,10 @@ fun HomeScreen(vm: HomeViewModel, onOpenSetup: () -> Unit) {
                         modifier = Modifier.padding(bottom = 5.dp))
                 }
             }
-            item { BatteryBar(s?.batteryPct) }
+            item { BatteryBar(s?.batteryPct, s?.chargeLimitPct) }
+            ui.chargeLine?.let { line ->
+                item { Text(line.string(), fontSize = 11.sp, color = TeslaColors.Muted, textAlign = TextAlign.Center, maxLines = 1) }
+            }
             item {
                 // One fixed-height slot for progress and errors, else the refresh button: a message
                 // appearing never shifts the controls below while the user is tapping them.
@@ -275,9 +278,16 @@ private fun NearbySection(vm: HomeViewModel, s: Snapshot?, now: Long) {
 private const val TICK_MS = 15_000L
 
 @Composable
-private fun BatteryBar(pct: Int?) {
-    Box(Modifier.width(110.dp).height(3.dp).background(TeslaColors.Chip, RoundedCornerShape(2.dp))) {
-        Box(Modifier.fillMaxWidth((pct ?: 0) / 100f).height(3.dp).background(TeslaColors.Green, RoundedCornerShape(2.dp)))
+private fun BatteryBar(pct: Int?, limitPct: Int?) {
+    val width = 110.dp
+    Box(Modifier.width(width).height(7.dp), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.fillMaxWidth().height(3.dp).background(TeslaColors.Chip, RoundedCornerShape(2.dp))) {
+            Box(Modifier.fillMaxWidth((pct ?: 0) / 100f).height(3.dp).background(TeslaColors.Green, RoundedCornerShape(2.dp)))
+        }
+        // A tick where the charge limit is: the bar fills up to it while charging.
+        limitPct?.coerceIn(0, 100)?.let { limit ->
+            Box(Modifier.padding(start = (width * (limit / 100f) - 1.dp).coerceAtLeast(0.dp)).width(2.dp).height(7.dp).background(TeslaColors.Muted))
+        }
     }
 }
 

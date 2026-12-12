@@ -4,6 +4,17 @@ Notes written by hand for changes that need more than a pull request title: what
 
 A section heading is exactly the tag (`## v0.8.0`), so the workflow can find it.
 
+## v0.10.0
+
+### Upgrading
+
+- Nothing to do. Install the new APK over the old one. The charge limit appears after the next reading from the car.
+
+### Added
+
+- **Charge limit and time to finish.** Home shows the charge limit under the battery, with a mark on the battery bar where the limit is. While the car is charging it adds the time the car expects to reach it, for example Limit 80% · ready at 15:40. The battery complication's long slot shows the same while charging: 62% → 80% · 250 km · ready at 15:40.
+- The time is the car's estimate at the last reading, stored as a time of day, so it does not drift as the reading ages. Once it has passed, the watch stops showing it rather than claim the charge finished. Showing it never wakes the car.
+
 ## v0.9.0
 
 ### Upgrading

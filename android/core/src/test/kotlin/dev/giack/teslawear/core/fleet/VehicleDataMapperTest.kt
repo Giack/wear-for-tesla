@@ -30,6 +30,18 @@ class VehicleDataMapperTest {
         assertEquals(null, VehicleDataMapper.map(fixture("vehicle_data_online.json"), nowMs = 0).sentryOn)
     }
 
+    @Test fun chargeLimitAndFinishMap() {
+        val charging = fixture("vehicle_data_open.json")
+            .replace("\"charging_state\":\"Charging\"", "\"charging_state\":\"Charging\",\"charge_limit_soc\":80,\"minutes_to_full_charge\":45")
+        val s = VehicleDataMapper.map(charging, nowMs = 1_000)
+        assertEquals(80, s.chargeLimitPct)
+        assertEquals(1_000 + 45 * 60_000L, s.chargeDoneAtMs)
+        val stopped = VehicleDataMapper.map(charging.replace("\"Charging\"", "\"Stopped\""), nowMs = 1_000)
+        assertEquals(80, stopped.chargeLimitPct)
+        assertEquals(null, stopped.chargeDoneAtMs)
+        assertEquals(null, VehicleDataMapper.map(fixture("vehicle_data_online.json"), nowMs = 0).chargeLimitPct)
+    }
+
     @Test fun frunkMapsFromFt() {
         val s = VehicleDataMapper.map(fixture("vehicle_data_open.json").replace("\"ft\":0", "\"ft\":1"), nowMs = 0)
         assertEquals(true, s.frunkOpen)

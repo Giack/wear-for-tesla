@@ -130,6 +130,9 @@
     <!-- Car battery complication: range and charging. Keep this block together. -->
     <string name="complication_battery_range_km">%1$d km</string>
     <string name="complication_battery_charging">In carica</string>
+    <!-- Charge limit and, while charging, when it should be reached. Home and the battery complication. -->
+    <string name="charge_limit">Limite %1$d%%</string>
+    <string name="charge_ready_at">pronta alle %1$s</string>
 
     <string name="profile_model">Modello: %1$s</string>
     <string name="profile_paint">Colore: %1$s</string>

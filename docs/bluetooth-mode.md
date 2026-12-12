@@ -56,7 +56,7 @@ You can check the new key on the car's screen under **Controls → Locks**.
 </figure>
 </div>
 
-- The home screen shows lock state, doors, trunk, frunk, battery and climate whenever the car is within Bluetooth range (a few metres to a few tens of metres).
+- The home screen shows lock state, doors, trunk, frunk, battery, charge limit and climate whenever the car is within Bluetooth range (a few metres to a few tens of metres).
 - Commands work the same way. Hold the button until the ring fills to confirm. That covers lock, climate, sentry, frunk, trunk, charge port, start and stop charging, windows, lights and horn.
 - When the car is out of range the app says **"Car out of Bluetooth range"**.
 - **When nearby** arms one command (open frunk, open or close trunk, lock) to be sent with the same BLE key the next time the car is in range. It needs no second pairing. See [When nearby](nearby.md).

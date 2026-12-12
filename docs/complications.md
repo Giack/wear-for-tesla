@@ -8,7 +8,7 @@ The battery complication can fill a ring, a short text slot or a long text slot.
 
 | Complication | What it shows | Tap |
 |---|---|---|
-| **Car battery** | The charge as a percentage, the range in km, and a charging mark while the car is charging | Opens the app |
+| **Car battery** | The charge as a percentage, the range in km, and a charging mark while the car is charging. The long slot adds the charge limit and when it should be reached | Opens the app |
 | **Car climate** | Cabin temperature when climate is on, otherwise off | Hold to confirm climate |
 | **Lock status** | Locked or unlocked, with a lock icon | Opens the app |
 | **Lock** | Locked or unlocked | Hold to confirm lock or unlock |
@@ -34,7 +34,7 @@ A ring slot shows the percentage on a 0–100 arc. The title is the range, for e
 
 A short text slot shows the percentage.
 
-A long text slot shows the percentage and the range together, for example 78% · 320 km. While the car is charging it adds Charging. The same slot shows how old that reading is. The age moves forward on the watch. The complication does not ask the car again just to update it.
+A long text slot shows the percentage and the range together, for example 78% · 320 km. While the car is charging it shows the charge limit the car is heading to, for example 62% → 80% · 250 km, and ends with the time the car expects to get there, for example ready at 15:40. That time comes from the car's own estimate at the last reading. Once it has passed, the slot says Charging instead. The same slot shows how old that reading is. The age moves forward on the watch. The complication does not ask the car again just to update it.
 
 With no saved reading the slot shows a dash.
 

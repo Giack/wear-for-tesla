@@ -6,6 +6,8 @@ import androidx.wear.watchface.complications.data.TimeDifferenceComplicationText
 import androidx.wear.watchface.complications.data.TimeDifferenceStyle
 import dev.giack.teslawear.R
 import dev.giack.teslawear.core.Age
+import dev.giack.teslawear.core.ChargeInfo
+import dev.giack.teslawear.core.chargeInfo
 import dev.giack.teslawear.core.COMPLICATION_COMMANDS
 import dev.giack.teslawear.core.QuickAction
 import dev.giack.teslawear.core.Snapshot
@@ -95,7 +97,7 @@ fun glyphDrawable(glyph: StatusGlyph): Int = when (glyph) {
     StatusGlyph.UNKNOWN -> R.drawable.ic_unknown
 }
 
-fun batteryContent(s: Snapshot?): BatteryContent {
+fun batteryContent(s: Snapshot?, nowMs: Long = System.currentTimeMillis()): BatteryContent {
     val pct = s?.batteryPct ?: return BatteryContent(
         value = 0f,
         text = NO_DATA,
@@ -114,7 +116,7 @@ fun batteryContent(s: Snapshot?): BatteryContent {
         rangeKm = rangeKm,
         charging = charging,
         title = batteryTitle(charging, rangeKm),
-        longText = batteryLongText(percent, rangeKm, charging),
+        longText = batteryLongText(percent, rangeKm, charging, s.chargeInfo(nowMs)),
         updatedAtMs = s.updatedAtMs,
     )
 }
@@ -126,12 +128,21 @@ private fun batteryTitle(charging: Boolean, rangeKm: Int?): UiText? = when {
     else -> null
 }
 
-/** "78% · 320 km", and a charging label on the end while the car is charging. */
-private fun batteryLongText(percent: String, rangeKm: Int?, charging: Boolean): UiText {
+/**
+ * "78% · 320 km", and a charging label on the end while the car is charging. While charging, the
+ * percentage also shows the limit it is heading to ("78% → 80%"), and the label becomes the time
+ * it should get there when the car gave one.
+ */
+private fun batteryLongText(percent: String, rangeKm: Int?, charging: Boolean, charge: ChargeInfo?): UiText {
+    val limit = charge?.limitPct?.takeIf { charging }
+    val done = charge?.doneAtMs?.takeIf { charging }
     val parts = buildList {
-        add(UiText.Raw(percent))
+        add(UiText.Raw(if (limit != null) "$percent \u2192 $limit%" else percent))
         if (rangeKm != null) add(text(R.string.complication_battery_range_km, rangeKm))
-        if (charging) add(text(R.string.complication_battery_charging))
+        when {
+            done != null -> add(text(R.string.charge_ready_at, UiText.Clock(done)))
+            charging -> add(text(R.string.complication_battery_charging))
+        }
     }
     return if (parts.size == 1) parts.single() else UiText.Joined(parts, " · ")
 }

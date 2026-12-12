@@ -66,6 +66,24 @@ class ComplicationContentTest {
         )
     }
 
+    @Test fun batteryChargingShowsTheLimitAndWhenItShouldGetThere() {
+        val s = snap(battery = 62, range = 250, charging = true).copy(chargeLimitPct = 80, chargeDoneAtMs = 5_000_000)
+        val shown = batteryContent(s, nowMs = 1_000)
+        assertEquals("62%", shown.text)
+        assertEquals(
+            UiText.Joined(listOf(UiText.Raw("62% \u2192 80%"), range(250), text(R.string.charge_ready_at, UiText.Clock(5_000_000))), " · "),
+            shown.longText,
+        )
+        // Past the estimate: the limit stays, the time gives way to the plain charging label.
+        val late = batteryContent(s, nowMs = 6_000_000)
+        assertEquals(UiText.Joined(listOf(UiText.Raw("62% \u2192 80%"), range(250), chargingLabel()), " · "), late.longText)
+    }
+
+    @Test fun batteryNotChargingLeavesTheLimitOut() {
+        val s = snap(battery = 62, range = 250, charging = false).copy(chargeLimitPct = 80)
+        assertEquals(UiText.Joined(listOf(UiText.Raw("62%"), range(250)), " · "), batteryContent(s).longText)
+    }
+
     @Test fun batteryChargingWithoutRangeStillLabelsTheLongLine() {
         val shown = batteryContent(snap(battery = 64, charging = true))
         assertNull(shown.rangeKm)

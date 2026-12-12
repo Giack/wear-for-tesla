@@ -9,6 +9,7 @@ import dev.giack.teslawear.core.QuickAction
 import dev.giack.teslawear.core.RefreshTrigger
 import dev.giack.teslawear.core.RouteOutcome
 import dev.giack.teslawear.core.Snapshot
+import dev.giack.teslawear.core.chargeInfo
 import dev.giack.teslawear.core.ToggleResolver
 import dev.giack.teslawear.core.afterOutcome
 import dev.giack.teslawear.core.stateCode
@@ -27,6 +28,8 @@ data class HomeUi(
     val snapshot: Snapshot? = null,
     /** e.g. LOCKED · CHARGING; null when nothing is known. */
     val statusLine: UiText? = null,
+    /** Charge limit, and while charging when it should be reached. */
+    val chargeLine: UiText? = null,
     val updated: UiText? = null,
     /** Null in Bluetooth mode. */
     val usageText: UiText? = null,
@@ -148,6 +151,7 @@ class HomeController(
         _ui.value = _ui.value.copy(
             snapshot = s,
             statusLine = statusLine(s),
+            chargeLine = chargeText(s?.chargeInfo(nowMs())),
             updated = s?.let {
                 val age = ageText(Age.of(it.updatedAtMs, nowMs()))
                 text(if (it.asleep == true) R.string.home_asleep else R.string.home_updated, age)
