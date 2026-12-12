@@ -148,10 +148,13 @@
             android:name=".nearby.NearbyCancelReceiver"
             android:exported="false" />
 
-        <!-- Started only via adb by setup.sh push-watch; reads files/import.json. -->
-        <activity
-            android:name=".setup.ImportSecretsActivity"
+        <!-- setup.sh push-watch streams Fleet secrets here with `adb shell content write`. DUMP is held by
+             adb's shell and never by an installed app, so no other app can read or overwrite them. -->
+        <provider
+            android:name=".setup.SecretsImportProvider"
+            android:authorities="${applicationId}.secretsimport"
             android:exported="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+            android:readPermission="android.permission.DUMP"
+            android:writePermission="android.permission.DUMP" />
     </application>
 </manifest>

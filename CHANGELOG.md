@@ -1,0 +1,25 @@
+# Changelog
+
+Notes written by hand for changes that need more than a pull request title: what to do when you upgrade, and what changed in behaviour. The release workflow puts the section for a version at the top of its GitHub Release, above the generated list of pull requests. Releases before v0.8.0 have only that generated list: see [Releases](https://github.com/Giack/wear-for-tesla/releases).
+
+A section heading is exactly the tag (`## v0.8.0`), so the workflow can find it.
+
+## v0.8.0
+
+### Upgrading
+
+- **Bluetooth mode only:** nothing to do. Install the new APK over the old one, as usual. The paired key, the car and your settings stay.
+- **Fleet mode, already set up:** nothing to do either. The credentials already on the watch stay, and so does the sign-in.
+- **Fleet mode, sending the credentials again** (new watch, after **Remove car**, a new Cloud key): use `setup/setup.sh` from this release. The app and the script must be of the same release:
+    - The old script against the new app stops with `run-as: package not debuggable`. Update the repository (`git pull`) or download `setup.sh` from this release.
+    - The new script against an older app stops with `Could not find provider`. Install this release on the watch first.
+- `setup.sh push-watch` now waits for the watch to confirm the import and prints **segreti importati**, or the reason it failed. Then it opens the app on the watch.
+
+### Security
+
+- The published APK is **no longer debuggable**. Before, anyone with adb access to the watch could use `run-as` to read the app's private files, including the Fleet credentials and the Tesla sign-in tokens.
+- Fleet credentials now reach the app through an entry point that only adb can use. An installed app can neither send credentials to it nor read them back. Before, `ImportSecretsActivity` could be started by any app on the watch. The credentials travel on stdin, never on a command line, and are not written to the watch's disk in the clear.
+
+### Changed
+
+- The APK is about half the size (7 MB → 3.8 MB): a debuggable build kept R8 from optimising the code.

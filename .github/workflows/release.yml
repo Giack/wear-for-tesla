@@ -108,15 +108,24 @@ jobs:
           }
           section=$(thanks) || { echo "::warning::could not work out the contributors; releasing without a thanks section" >&2; section=""; }
 
-          # The body is exactly the thanks section (if any) followed by the generated notes.
+          # Hand-written notes for this tag: the lines under "## <tag>" in CHANGELOG.md, up to the
+          # next "## " heading. Most releases have none.
+          changelog=$(awk -v h="## $TAG" '$0 == h { on = 1; next } on && /^## / { exit } on' CHANGELOG.md 2>/dev/null \
+            | sed -e '/./,$!d' || true)
+
+          # The body is the changelog section and the thanks section (each if any), then the generated notes.
           generated=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
             -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" --jq .body) || generated=""
-          if [[ -n "$generated" ]]; then
-            { [[ -z "$section" ]] || printf '%s\n\n' "$section"; printf '%s\n' "$generated"; } > "$notes"
-            flags=(--notes-file "$notes")
-          else
+          {
+            [[ -z "$changelog" ]] || printf '%s\n\n' "$changelog"
+            [[ -z "$section" ]] || printf '%s\n\n' "$section"
+            [[ -z "$generated" ]] || printf '%s\n' "$generated"
+          } > "$notes"
+          flags=(--notes-file "$notes")
+          if [[ -z "$generated" ]]; then
+            # gh puts the file's text above the notes it generates itself.
             echo "::warning::could not generate release notes through the API; using gh's own"
-            flags=(--generate-notes)
+            flags+=(--generate-notes)
           fi
           flags+=(--title "Wear for Tesla $VERSION_NAME")
           if [[ "$PRERELEASE" == true ]]; then flags+=(--prerelease); fi
