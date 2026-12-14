@@ -6,6 +6,9 @@ import dev.giack.teslawear.core.usage.UsageMeter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl
@@ -24,11 +27,20 @@ sealed interface FleetResult<out T> {
     data class Error(val code: Int, val message: String) : FleetResult<Nothing>
 }
 
+/** A car on the account, as `GET /api/1/vehicles` reports it. [displayName] is empty when Tesla sent none. */
+data class FleetVehicle(val vin: String, val displayName: String)
+
 /** The Fleet API calls the router and refresher need (faked in tests). */
 interface VehicleApi {
     suspend fun vehicleState(vin: String): FleetResult<String>
     suspend fun vehicleData(vin: String): FleetResult<Snapshot>
     suspend fun wakeUp(vin: String): FleetResult<Unit>
+
+    /**
+     * Cars on the account. This is the vehicle list, not a per-car read: it does not wake any car.
+     * The default answers with nothing so fakes that never list cars stay unchanged.
+     */
+    suspend fun listVehicles(): FleetResult<List<FleetVehicle>> = FleetResult.Ok(emptyList())
 }
 
 /** Where the user's regional Fleet API lives, once found. */
@@ -76,6 +88,17 @@ class FleetApiClient(
 
     override suspend fun wakeUp(vin: String): FleetResult<Unit> =
         call(UsageKind.WAKE, post("api/1/vehicles/$vin/wake_up", "")) { }
+
+    override suspend fun listVehicles(): FleetResult<List<FleetVehicle>> =
+        call(UsageKind.DATA, get("api/1/vehicles")) { body ->
+            val response = Json.parseToJsonElement(body).jsonObject["response"]
+            val cars = response as? JsonArray ?: return@call emptyList()
+            cars.mapNotNull { element ->
+                val obj = element.jsonObject
+                val vin = obj.stringOrNull("vin")?.takeIf { it.length == 17 } ?: return@mapNotNull null
+                FleetVehicle(vin, obj.stringOrNull("display_name")?.trim().orEmpty())
+            }
+        }
 
     suspend fun signedCommand(vin: String, routable: ByteArray): FleetResult<ByteArray> {
         val body = """{"routable_message":"${Base64.getEncoder().encodeToString(routable)}"}"""
@@ -136,4 +159,10 @@ class FleetApiClient(
         const val READ_TIMEOUT_S = 20L
         const val CALL_TIMEOUT_S = 30L
     }
+}
+
+private fun JsonObject.stringOrNull(key: String): String? {
+    val element = this[key] ?: return null
+    if (element is JsonNull) return null
+    return element.jsonPrimitive.content
 }

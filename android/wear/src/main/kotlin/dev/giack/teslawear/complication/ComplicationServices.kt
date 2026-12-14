@@ -29,6 +29,9 @@ import dev.giack.teslawear.core.readComplicationSnapshot
 import dev.giack.teslawear.graph
 import dev.giack.teslawear.ui.MainActivity
 
+private fun Context.activeCarName(): String? =
+    applicationContext.graph.setup.state.activeName.takeIf { it.isNotBlank() }
+
 private fun text(s: String) = PlainComplicationText.Builder(s).build()
 
 private fun icon(context: Context, res: Int) = MonochromaticImage.Builder(Icon.createWithResource(context, res)).build()
@@ -52,15 +55,22 @@ internal fun renderStatus(
     type: ComplicationType,
     content: StatusComplication,
     @StringRes descriptionRes: Int,
+    carName: String? = null,
 ): ComplicationData? {
     val shown = content.shortText.resolve(context.resources)
-    val description = text(context.getString(descriptionRes, content.spoken.resolve(context.resources)))
+    val spoken = content.spoken.resolve(context.resources)
+    val name = carName?.takeIf { it.isNotBlank() }
+    val description = text(
+        if (name == null) context.getString(descriptionRes, spoken)
+        else context.getString(R.string.complication_named, name, spoken),
+    )
     val image = icon(context, glyphDrawable(content.glyph))
     val tap = pendingTap(context, content.tap, content.tap.requestCode())
     return when (type) {
         ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(text(shown), description)
             .setMonochromaticImage(image)
             .setTapAction(tap)
+            .apply { if (name != null) setTitle(text(name)) }
             .build()
         ComplicationType.MONOCHROMATIC_IMAGE -> MonochromaticImageComplicationData.Builder(image, description)
             .setTapAction(tap)
@@ -106,7 +116,7 @@ private fun preview(
  */
 class BatteryComplicationService : SuspendingComplicationDataSourceService() {
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? =
-        build(request.complicationType, readComplicationSnapshot(applicationContext.graph.snapshots))
+        build(request.complicationType, readComplicationSnapshot(applicationContext.graph.snapshots), activeCarName())
 
     override fun getPreviewData(type: ComplicationType): ComplicationData? =
         build(
@@ -119,8 +129,8 @@ class BatteryComplicationService : SuspendingComplicationDataSourceService() {
             ),
         )
 
-    private fun build(type: ComplicationType, s: Snapshot?): ComplicationData? {
-        val c = batteryContent(s)
+    private fun build(type: ComplicationType, s: Snapshot?, carName: String? = null): ComplicationData? {
+        val c = batteryContent(s, carName = carName)
         val tap = pendingTap(this, complicationTap(ComplicationSlot.BATTERY), 0)
         val longLine = c.longText.resolve(resources)
         val description = text(getString(R.string.complication_battery_description, longLine))
@@ -129,12 +139,16 @@ class BatteryComplicationService : SuspendingComplicationDataSourceService() {
         return when (type) {
             ComplicationType.RANGED_VALUE -> RangedValueComplicationData.Builder(c.value, 0f, 100f, description)
                 .setText(text(c.text))
-                .setTitle(c.title?.let { text(it.resolve(resources)) })
+                .setTitle(
+                    c.title?.let { text(it.resolve(resources)) }
+                        ?: carName?.takeIf { it.isNotBlank() }?.let { text(it) },
+                )
                 .setMonochromaticImage(image)
                 .setTapAction(tap)
                 .build()
             ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(text(c.text), description)
                 .setMonochromaticImage(image)
+                .apply { carName?.takeIf { it.isNotBlank() }?.let { setTitle(text(it)) } }
                 .setTapAction(tap)
                 .build()
             ComplicationType.LONG_TEXT -> LongTextComplicationData.Builder(text(longLine), description)
@@ -150,37 +164,37 @@ class BatteryComplicationService : SuspendingComplicationDataSourceService() {
 /** Climate: cabin temperature when it is on; tap opens the hold-to-confirm toggle. */
 class ClimateComplicationService : SuspendingComplicationDataSourceService() {
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? =
-        render(request.complicationType, readComplicationSnapshot(applicationContext.graph.snapshots))
+        render(request.complicationType, readComplicationSnapshot(applicationContext.graph.snapshots), activeCarName())
 
     override fun getPreviewData(type: ComplicationType): ComplicationData? =
         render(type, preview(climateOn = true, insideTempC = 21f))
 
-    private fun render(type: ComplicationType, s: Snapshot?): ComplicationData? =
-        renderStatus(this, type, climateComplication(s), R.string.complication_climate_description)
+    private fun render(type: ComplicationType, s: Snapshot?, carName: String? = null): ComplicationData? =
+        renderStatus(this, type, climateComplication(s), R.string.complication_climate_description, carName)
 }
 
 /** Locked or unlocked. A tap opens the app and does not start a command. */
 class LockStatusComplicationService : SuspendingComplicationDataSourceService() {
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? =
-        render(request.complicationType, readComplicationSnapshot(applicationContext.graph.snapshots))
+        render(request.complicationType, readComplicationSnapshot(applicationContext.graph.snapshots), activeCarName())
 
     override fun getPreviewData(type: ComplicationType): ComplicationData? =
         render(type, preview(locked = true))
 
-    private fun render(type: ComplicationType, s: Snapshot?): ComplicationData? =
-        renderStatus(this, type, lockStatusContent(s), R.string.complication_lock_status_description)
+    private fun render(type: ComplicationType, s: Snapshot?, carName: String? = null): ComplicationData? =
+        renderStatus(this, type, lockStatusContent(s), R.string.complication_lock_status_description, carName)
 }
 
 /** Frunk, trunk and windows: closed, or which is open. A tap opens the app and does not start a command. */
 class ClosuresComplicationService : SuspendingComplicationDataSourceService() {
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? =
-        render(request.complicationType, readComplicationSnapshot(applicationContext.graph.snapshots))
+        render(request.complicationType, readComplicationSnapshot(applicationContext.graph.snapshots), activeCarName())
 
     override fun getPreviewData(type: ComplicationType): ComplicationData? =
         render(type, preview(frunkOpen = false, trunkOpen = false, windowsOpen = false))
 
-    private fun render(type: ComplicationType, s: Snapshot?): ComplicationData? =
-        renderStatus(this, type, closuresContent(s), R.string.complication_closures_description)
+    private fun render(type: ComplicationType, s: Snapshot?, carName: String? = null): ComplicationData? =
+        renderStatus(this, type, closuresContent(s), R.string.complication_closures_description, carName)
 }
 
 /** Quick-command shortcuts. Each tap opens hold-to-confirm for that [QuickAction] only. */
@@ -191,12 +205,12 @@ abstract class QuickCommandComplicationService : SuspendingComplicationDataSourc
     protected abstract val descriptionRes: Int
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? =
-        render(request.complicationType, readComplicationSnapshot(applicationContext.graph.snapshots))
+        render(request.complicationType, readComplicationSnapshot(applicationContext.graph.snapshots), activeCarName())
 
     override fun getPreviewData(type: ComplicationType): ComplicationData? = render(type, previewFor(action))
 
-    private fun render(type: ComplicationType, s: Snapshot?): ComplicationData? =
-        renderStatus(this, type, commandComplicationContent(action, s), descriptionRes)
+    private fun render(type: ComplicationType, s: Snapshot?, carName: String? = null): ComplicationData? =
+        renderStatus(this, type, commandComplicationContent(action, s), descriptionRes, carName)
 
     private fun previewFor(action: QuickAction): Snapshot = when (action) {
         QuickAction.LOCK -> preview(locked = true)

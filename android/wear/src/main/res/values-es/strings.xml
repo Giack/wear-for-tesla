@@ -298,4 +298,12 @@
     <string name="nearby_unchecked">Armado · %1$s. No se ve el coche — si estás junto a él, aléjate y vuelve.</string>
     <string name="nearby_unchecked_hint">No se ve el coche. Si estás junto a él, aléjate y vuelve.</string>
     <string name="nearby_hold_caption">Cerca</string>
+    <string name="setup_cars">Coches</string>
+    <string name="complication_named">%1$s · %2$s</string>
+    <string name="car_select_title">Elige un coche</string>
+    <string name="car_select_active">%1$s · en uso</string>
+    <string name="car_select_empty">Ningún coche en esta cuenta</string>
+    <string name="car_select_failed">No se ha podido leer la lista</string>
+    <string name="car_unnamed">Coche sin nombre</string>
+    <string name="car_select_cached">Muestra la última lectura. No despierta el coche.</string>
 </resources>

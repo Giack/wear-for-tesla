@@ -36,7 +36,14 @@ data class TileButton(
 )
 
 /** [chip] is the channel of the last reading, null before the first one. */
-data class TileModel(@StringRes val title: Int, @StringRes val chip: Int?, val line: UiText, val buttons: List<TileButton>)
+data class TileModel(
+    @StringRes val title: Int,
+    @StringRes val chip: Int?,
+    val line: UiText,
+    val buttons: List<TileButton>,
+    /** Account name of the active car. Null keeps the model name, which is what a one-car install showed. */
+    val carName: String? = null,
+)
 
 /**
  * What the Tile shows; reads only the stored snapshot (never the network, never a wake).
@@ -49,6 +56,7 @@ fun buildTileModel(
     meterLevel: BudgetLevel,
     model: CarModel? = null,
     commands: List<QuickAction> = TileCommands.DEFAULT,
+    carName: String? = null,
 ): TileModel {
     val s = snapshot
     val line = if (s == null) {
@@ -67,6 +75,7 @@ fun buildTileModel(
         buttons = TileCommands.sanitize(commands).map { action ->
             TileButton(action, tileLabel(action, s), actionActive(action, s), action.requiresFleet)
         },
+        carName = carName?.takeIf { it.isNotBlank() },
     )
 }
 
@@ -123,7 +132,7 @@ private const val ACCENT_SOFT = 0xFF8FB0FF.toInt()
 fun carTileLayout(context: Context, model: TileModel, locked: Boolean?): LayoutElement {
     val header = LayoutElementBuilders.Row.Builder()
         .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
-        .addContent(text(context.getString(model.title), 13f, INK))
+        .addContent(text(model.carName ?: context.getString(model.title), 13f, INK))
         .apply {
             model.chip?.let {
                 addContent(LayoutElementBuilders.Spacer.Builder().setWidth(dp(6f)).build())

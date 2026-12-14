@@ -39,6 +39,12 @@ class CarTileLayoutTest {
         assertEquals(TileButton(QuickAction.LOCK, R.string.tile_unlocked, active = false), m.buttons.first())
     }
 
+    @Test fun tileNamesTheActiveCar() {
+        val m = buildTileModel(null, nowMs = 0, meterLevel = BudgetLevel.OK, carName = "Rosso")
+        assertEquals("Rosso", m.carName)
+        assertEquals(null, buildTileModel(null, nowMs = 0, meterLevel = BudgetLevel.OK).carName)
+    }
+
     @Test fun tileTitleFollowsTheCarModel() {
         assertEquals(R.string.model_3, buildTileModel(null, nowMs = 0, meterLevel = BudgetLevel.OK, model = CarModel.MODEL_3).title)
         assertEquals(R.string.model_y, buildTileModel(null, nowMs = 0, meterLevel = BudgetLevel.OK, model = null).title)

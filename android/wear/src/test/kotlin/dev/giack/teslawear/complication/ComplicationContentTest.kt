@@ -100,6 +100,14 @@ class ComplicationContentTest {
         assertEquals("78%", shown.text)
     }
 
+    @Test fun batteryLongTextNamesTheActiveCar() {
+        val plain = batteryContent(snap(battery = 78, range = 320))
+        val named = batteryContent(snap(battery = 78, range = 320), carName = "Rosso")
+        assertEquals(UiText.Joined(listOf(UiText.Raw("Rosso"), plain.longText), " · "), named.longText)
+        assertEquals(UiText.Raw("Rosso"), batteryContent(null, carName = "Rosso").longText)
+        assertEquals(plain.longText, batteryContent(snap(battery = 78, range = 320), carName = " ").longText)
+    }
+
     @Test fun batteryWithoutSnapshotIsADashWithNoAge() {
         val shown = batteryContent(null)
         assertEquals(0f, shown.value)

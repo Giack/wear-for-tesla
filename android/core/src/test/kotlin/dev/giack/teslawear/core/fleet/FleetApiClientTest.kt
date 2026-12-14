@@ -142,4 +142,17 @@ class FleetApiClientTest {
         kotlin.test.assertFailsWith<AuthRequiredException> { client.vehicleState(vin) }
         assertEquals(null, tokenStore.tokens)
     }
+
+    @Test fun vehicleListDoesNotWakeAndKeepsEachName() = runTest {
+        server.enqueue(MockResponse().setBody(
+            """{"response":[{"vin":"5YJS0000000000001","display_name":"Rosso","state":"asleep"},""" +
+                """{"vin":"5YJS0000000000002","display_name":null,"state":"online"},""" +
+                """{"vin":"short","display_name":"Skip"}],"count":3}""",
+        ))
+        assertEquals(
+            FleetResult.Ok(listOf(FleetVehicle("5YJS0000000000001", "Rosso"), FleetVehicle("5YJS0000000000002", ""))),
+            client.listVehicles(),
+        )
+        assertEquals("/api/1/vehicles", server.takeRequest().path)
+    }
 }

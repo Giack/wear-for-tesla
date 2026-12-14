@@ -130,7 +130,7 @@ private class AndroidNearbyPlatform(
 ) : NearbyPlatform {
     private val cdm: CompanionDeviceManager? get() = context.getSystemService(CompanionDeviceManager::class.java)
     private val notifications: NotificationManager get() = context.getSystemService(NotificationManager::class.java)
-    private val address: String? get() = AndroidBleLink.knownCarAddress(context)
+    private val address: String? get() = AndroidBleLink.knownCarAddress(context, graph.setup.state.car?.vin)
 
     override fun supported(): Boolean =
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP) && cdm != null

@@ -13,11 +13,6 @@ import dev.giack.teslawear.core.fleet.RegionStore
 import dev.giack.teslawear.core.fleet.TokenStore
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import dev.giack.teslawear.core.setup.BleKeyStatus
-import dev.giack.teslawear.core.setup.Car
-import dev.giack.teslawear.core.setup.CarModel
-import dev.giack.teslawear.core.setup.CarProfile
-import dev.giack.teslawear.core.setup.ProfileSource
 import dev.giack.teslawear.core.setup.SetupState
 import dev.giack.teslawear.core.setup.SetupStore
 import dev.giack.teslawear.core.fleet.Tokens
@@ -28,32 +23,92 @@ import dev.giack.teslawear.protocol.Domain
 import dev.giack.teslawear.protocol.SessionCache
 import dev.giack.teslawear.protocol.SessionState
 import dev.giack.teslawear.protocol.VehicleKeyPins
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
+import dev.giack.teslawear.core.setup.GarageCodec
+import dev.giack.teslawear.core.setup.LegacySetup
+import dev.giack.teslawear.core.setup.VehicleScope
+import dev.giack.teslawear.core.setup.migrateLegacySetup
+import dev.giack.teslawear.core.setup.migrateLegacySnapshot
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import java.util.Base64
 
 private val Context.snapshotStore by preferencesDataStore("snapshot")
 private val SNAPSHOT = stringPreferencesKey("snapshot")
+private val BY_VIN = stringPreferencesKey("by_vin")
 
+/**
+ * One snapshot per car. [load] and [save] follow the active car. [peek] reads a car without making it
+ * active, which is how a switch shows the last reading without asking the car.
+ */
 class DataStoreSnapshotRepository(
     private val context: Context,
+    private val activeVin: () -> String?,
     private val onSaved: (Snapshot) -> Unit = {},
 ) : SnapshotRepository {
-    val updates: Flow<Snapshot?> = context.snapshotStore.data.map { prefs -> prefs[SNAPSHOT]?.let(SnapshotCodec::decode) }
+    override suspend fun load(): Snapshot? = activeVin()?.let { peek(it) }
 
-    override suspend fun load(): Snapshot? = updates.first()
+    suspend fun peek(vin: String): Snapshot? = slots()[vin]?.let(SnapshotCodec::decode)
 
     override suspend fun save(s: Snapshot) {
-        context.snapshotStore.edit { it[SNAPSHOT] = SnapshotCodec.encode(s) }
+        val vin = activeVin() ?: return
+        context.snapshotStore.edit { prefs ->
+            prefs[BY_VIN] = encodeSlots(decodeSlots(prefs[BY_VIN]) + (vin to SnapshotCodec.encode(s)))
+            prefs.remove(SNAPSHOT)
+        }
         onSaved(s)
     }
 
-    suspend fun clear() { context.snapshotStore.edit { it.remove(SNAPSHOT) } }
+    suspend fun clear() { context.snapshotStore.edit { it.clear() } }
+
+    private suspend fun slots(): Map<String, String> {
+        val prefs = context.snapshotStore.data.first()
+        val stored = decodeSlots(prefs[BY_VIN])
+        val migrated = migrateLegacySnapshot(prefs[SNAPSHOT], stored, activeVin())
+        if (migrated != stored) {
+            context.snapshotStore.edit {
+                it[BY_VIN] = encodeSlots(migrated)
+                it.remove(SNAPSHOT)
+            }
+        }
+        return migrated
+    }
+}
+
+private fun decodeSlots(json: String?): Map<String, String> {
+    if (json.isNullOrBlank()) return emptyMap()
+    return Json.parseToJsonElement(json).jsonObject.mapNotNull { (vin, body) ->
+        if (body is JsonNull) null else vin to body.jsonPrimitive.content
+    }.toMap()
+}
+
+private fun encodeSlots(slots: Map<String, String>): String = buildJsonObject {
+    slots.forEach { (vin, body) -> put(vin, JsonPrimitive(body)) }
+}.toString()
+
+/** Copies a legacy preference file into the per-car file the first time that car is used. */
+fun adoptScopedPrefs(context: Context, legacyName: String, scopedName: String) {
+    val legacy = context.getSharedPreferences(legacyName, Context.MODE_PRIVATE)
+    val scoped = context.getSharedPreferences(scopedName, Context.MODE_PRIVATE)
+    val adopted = VehicleScope.adopt(legacy.all.entries.associate { it.key to it.value }, scoped.all.entries.associate { it.key to it.value })
+    if (adopted.isEmpty() || scoped.all.isNotEmpty()) return
+    val edit = scoped.edit()
+    for ((key, value) in adopted) {
+        when (value) {
+            is String -> edit.putString(key, value)
+            is Boolean -> edit.putBoolean(key, value)
+            is Int -> edit.putInt(key, value)
+            is Long -> edit.putLong(key, value)
+            is Float -> edit.putFloat(key, value)
+            else -> Unit
+        }
+    }
+    edit.apply()
 }
 
 /** OAuth tokens, encrypted at rest. */
@@ -98,23 +153,37 @@ class PrefsSetupStore(context: Context) : SetupStore {
 
     override fun load(): SetupState? {
         if (!prefs.getBoolean("saved", false)) return null
-        val car = prefs.getString("car_name", null)?.let { Car(it, prefs.getString("car_vin", null)) }
-        val profile = prefs.getString("model", null)?.let { model ->
-            CarProfile(
-                CarModel.valueOf(model), prefs.getString("paint", "").orEmpty(), prefs.getString("wheels", "").orEmpty(),
-                ProfileSource.valueOf(prefs.getString("profile_source", ProfileSource.USER.name)!!),
-            )
+        if (prefs.getInt(SCHEMA, 1) >= GARAGE_SCHEMA) {
+            return prefs.getString(GARAGE, null)?.let { runCatching { GarageCodec.decode(it) }.getOrNull() }
         }
-        return SetupState(car, profile, BleKeyStatus.valueOf(prefs.getString("ble_key", BleKeyStatus.NONE.name)!!), prefs.getBoolean("fleet", false))
+        val migrated = migrateLegacySetup(
+            LegacySetup(
+                localName = prefs.getString("car_name", null),
+                vin = prefs.getString("car_vin", null),
+                model = prefs.getString("model", null),
+                paint = prefs.getString("paint", null),
+                wheels = prefs.getString("wheels", null),
+                profileSource = prefs.getString("profile_source", null),
+                bleKey = prefs.getString("ble_key", null),
+                fleetEnabled = prefs.getBoolean("fleet", false),
+            ),
+        )
+        save(migrated)
+        return migrated
     }
 
     override fun save(state: SetupState) {
-        prefs.edit().clear().putBoolean("saved", true)
-            .putString("car_name", state.car?.localName).putString("car_vin", state.car?.vin)
-            .putString("model", state.profile?.model?.name).putString("paint", state.profile?.paint)
-            .putString("wheels", state.profile?.wheels).putString("profile_source", state.profile?.source?.name)
-            .putString("ble_key", state.bleKey.name).putBoolean("fleet", state.fleetEnabled)
+        prefs.edit().clear()
+            .putBoolean("saved", true)
+            .putInt(SCHEMA, GARAGE_SCHEMA)
+            .putString(GARAGE, GarageCodec.encode(state))
             .apply()
+    }
+
+    private companion object {
+        const val SCHEMA = "schema"
+        const val GARAGE = "garage"
+        const val GARAGE_SCHEMA = 2
     }
 }
 
@@ -141,9 +210,12 @@ class PrefsSessionCache(context: Context, transport: String) : SessionCache {
     fun clear() = prefs.edit().clear().apply()
 }
 
-/** Vehicle domain keys learned through Fleet API; BLE handshakes must present the same keys. */
-class PrefsVehicleKeyPins(context: Context) : VehicleKeyPins {
-    private val prefs = context.getSharedPreferences("vehicle_keys", Context.MODE_PRIVATE)
+/** Vehicle domain keys learned through Fleet API; BLE handshakes must present the same keys. One file per car. */
+class PrefsVehicleKeyPins(context: Context, vin: String? = null) : VehicleKeyPins {
+    private val prefs = context.getSharedPreferences(
+        if (vin == null) VehicleScope.LEGACY_PINS else VehicleScope.pinsPrefs(vin),
+        Context.MODE_PRIVATE,
+    )
 
     override fun get(domain: Domain): ByteArray? = prefs.getString(domain.name, null)?.let { Base64.getDecoder().decode(it) }
 

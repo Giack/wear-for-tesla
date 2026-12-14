@@ -282,4 +282,12 @@
     <string name="nearby_unchecked">Armato · %1$s. Auto non vista — se sei accanto, allontanati e riavvicinati.</string>
     <string name="nearby_unchecked_hint">Auto non vista. Se sei accanto, allontanati e riavvicinati.</string>
     <string name="nearby_hold_caption">Vicino</string>
+    <string name="setup_cars">Auto</string>
+    <string name="complication_named">%1$s · %2$s</string>
+    <string name="car_select_title">Scegli l\'auto</string>
+    <string name="car_select_active">%1$s · in uso</string>
+    <string name="car_select_empty">Nessuna auto su questo account</string>
+    <string name="car_select_failed">Impossibile leggere l\'elenco</string>
+    <string name="car_unnamed">Auto senza nome</string>
+    <string name="car_select_cached">Mostra l\'ultima lettura. Non sveglia l\'auto.</string>
 </resources>

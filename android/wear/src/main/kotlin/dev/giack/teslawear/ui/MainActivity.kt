@@ -13,6 +13,7 @@ import androidx.wear.compose.material3.AppScaffold
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.LaunchedEffect
 import dev.giack.teslawear.core.setup.OnboardingStep
+import dev.giack.teslawear.setup.CarSelectScreen
 import dev.giack.teslawear.setup.OnboardingScreen
 import dev.giack.teslawear.setup.OnboardingViewModel
 import dev.giack.teslawear.setup.SetupScreen
@@ -36,6 +37,7 @@ class MainActivity : ComponentActivity() {
                     var showSetup by remember { mutableStateOf(false) }
                     var showAbout by remember { mutableStateOf(false) }
                     var showTile by remember { mutableStateOf(false) }
+                    var showCars by remember { mutableStateOf(false) }
                     val onboarded = onboardingUi.step == OnboardingStep.DONE
                     // onResume opens Home on every launch; this covers only onboarding finishing on screen.
                     var wasOnboarded by remember { mutableStateOf(onboarded) }
@@ -50,18 +52,34 @@ class MainActivity : ComponentActivity() {
                         wasInSetup = showSetup
                     }
                     BackHandler(enabled = showTile) { showTile = false }
-                    BackHandler(enabled = onboarded && showSetup && !showAbout && !showTile) { showSetup = false }
+                    BackHandler(enabled = onboarded && showSetup && !showAbout && !showTile && !showCars) { showSetup = false }
                     BackHandler(enabled = showAbout) { showAbout = false }
+                    BackHandler(enabled = showCars || setupUi.needsCarChoice) {
+                        if (!setupUi.needsCarChoice) showCars = false
+                    }
                     when {
+                        showCars || setupUi.needsCarChoice -> CarSelectScreen(onSelected = {
+                            setup.reload()
+                            showCars = false
+                            home.showCached()
+                            home.reloadFrames()
+                        })
                         !onboarded -> OnboardingScreen(onboarding)
                         showTile -> TileCommandsScreen()
                         showAbout -> AboutScreen()
                         // Fleet mode needs the Tesla login before Home can read anything remotely.
-                        showSetup || (setupUi.fleet && !setupUi.loggedIn) || homeUi.authRequired -> SetupScreen(setup, onCarRemoved = {
-                            showSetup = false
-                            showTile = false
-                            onboarding.reload()
-                        }, onOpenAbout = { showAbout = true }, onOpenTile = { showTile = true })
+                        showSetup || (setupUi.fleet && !setupUi.loggedIn) || homeUi.authRequired -> SetupScreen(
+                            setup,
+                            onCarRemoved = {
+                                showSetup = false
+                                showTile = false
+                                showCars = false
+                                onboarding.reload()
+                            },
+                            onOpenAbout = { showAbout = true },
+                            onOpenTile = { showTile = true },
+                            onOpenCars = { showCars = true },
+                        )
                         else -> HomeScreen(home, onOpenSetup = { showSetup = true })
                     }
                 }

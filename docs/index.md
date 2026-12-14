@@ -131,7 +131,7 @@ Remote control through your own Developer app on developer.tesla.com. The projec
 - Tesla bills the Developer app's owner. The in-app budget defaults to $10 a month, the same as Tesla's monthly developer credit, so with the default you should not pay anything
 - You can turn Fleet mode off on the watch and revoke the key on the car
 
-[Set up Fleet mode](fleet-mode.md) · [How the budget is counted](budget.md)
+[Set up Fleet mode](fleet-mode.md) · [More than one car](multiple-cars.md) · [How the budget is counted](budget.md)
 
 </article>
 

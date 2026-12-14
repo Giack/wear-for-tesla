@@ -1,6 +1,6 @@
 # Complications
 
-Watch-face complications show the car without opening the app. Add them from the watch face editor. They are separate from the [Tile](tile.md).
+Watch-face complications show the car without opening the app. Add them from the watch face editor. They are separate from the [Tile](tile.md). When the account has a name for the active car, that name is part of what the slot says. Changing the active car asks the complications to redraw. Showing them never wakes a car.
 
 The battery complication can fill a ring, a short text slot or a long text slot. The others offer short text and an icon. Those are the slots the usual watch faces accept.
 
