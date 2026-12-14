@@ -29,8 +29,11 @@ class CarTileService : TileService() {
             val commands = graph.tileCommands.selected()
             val model = buildTileModel(
                 snapshot, System.currentTimeMillis(), graph.meter.level(), graph.setup.state.profile?.model, commands,
+                carName = graph.setup.state.activeName,
             )
             scope.launch {
+                // A car switch asks for a redraw of the stored snapshot and must not connect.
+                if (graph.surfacesFromCache()) return@launch
                 // Screen off: Android returns nothing to a scan, so the radio time would be wasted.
                 if (getSystemService(PowerManager::class.java)?.isInteractive != true) return@launch
                 val before = graph.snapshots.load()

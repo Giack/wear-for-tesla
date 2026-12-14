@@ -57,6 +57,8 @@ data class SetupUi(
     val usage: UiText? = null,
     /** First tap on "Remove car" done: the next one removes it. */
     val confirmRemove: Boolean = false,
+    /** Fleet is on and the account has cars, but none is the active one. */
+    val needsCarChoice: Boolean = false,
 )
 
 class SetupViewModel(app: Application) : AndroidViewModel(app) {
@@ -69,6 +71,7 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
             provisioned = it != null, loggedIn = it?.fleet?.tokens?.hasTokens == true, message = message,
             profile = graph.setup.state.profile, fleet = it?.fleet != null,
             budgetUsd = graph.meter.budgetUsd(), usage = usageText(),
+            needsCarChoice = graph.setup.state.needsCarChoice,
         )
     }
 
@@ -105,12 +108,18 @@ class SetupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun reload() { _ui.value = current(_ui.value.message) }
 
-    fun login() {
+    fun login(onSignedIn: () -> Unit = {}) {
         val p = graph.provisioned()?.fleet ?: return
         _ui.value = _ui.value.copy(busy = true, message = text(R.string.setup_continue_on_phone))
         viewModelScope.launch {
             val result = LoginFlow(getApplication(), p).login()
-            _ui.value = current(if (result is LoginFlow.Result.Error) result.message else text(R.string.setup_signed_in_done))
+            _ui.value = current(
+                when (result) {
+                    is LoginFlow.Result.Error -> result.message
+                    LoginFlow.Result.Success -> text(R.string.setup_signed_in_done)
+                },
+            )
+            if (result is LoginFlow.Result.Success) onSignedIn()
         }
     }
 
@@ -222,6 +231,7 @@ fun SetupScreen(
     onCarRemoved: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     onOpenTile: () -> Unit = {},
+    onOpenCars: () -> Unit = {},
 ) {
     val ui by vm.ui.collectAsState()
     // Opening Setup from Home is no activity resume: re-read usage and state so they match Home.
@@ -239,8 +249,15 @@ fun SetupScreen(
             // Fleet mode (credentials pushed from the Mac): Tesla login, Cloud key pairing, budget.
             if (ui.fleet) {
                 item {
-                    Button(onClick = vm::login, enabled = !ui.busy, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { vm.login(onOpenCars) }, enabled = !ui.busy, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(if (ui.loggedIn) R.string.setup_signed_in else R.string.setup_sign_in))
+                    }
+                }
+                if (ui.loggedIn) {
+                    item {
+                        Button(onClick = onOpenCars, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.setup_cars))
+                        }
                     }
                 }
                 item {

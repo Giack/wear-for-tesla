@@ -71,10 +71,12 @@ class FakeApi : VehicleApi {
     }
 }
 
-class FakeCloud(override val api: FakeApi = FakeApi()) : CloudLink {
+class FakeCloud(
+    override val api: FakeApi = FakeApi(),
+    override val vin: String = "XP7YGCEK0SB000000",
+) : CloudLink {
     val runner = FakeRunner()
     override val commands: CommandRunner get() = runner
-    override val vin = "XP7YGCEK0SB000000"
 }
 
 class MemorySnapshots(var snapshot: Snapshot? = null) : SnapshotRepository {

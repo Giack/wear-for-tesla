@@ -1,6 +1,6 @@
 # Tile
 
-The Tile shows battery, range, inside temperature and up to four commands without opening the app. Add it from the watch's tile list.
+The Tile shows battery, range, inside temperature and up to four commands without opening the app. Add it from the watch's tile list. When the account has a name for the active car, that name is the title. Otherwise the title is the model. Changing the active car asks the Tile to redraw. Showing it never wakes a car.
 
 ![Tile with battery, range and four quick actions](assets/screens/tile.png)
 

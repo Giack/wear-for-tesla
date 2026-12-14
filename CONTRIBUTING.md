@@ -30,7 +30,7 @@ The APK lands in `android/wear/build/outputs/apk/public/release/`. To try it on 
 
 ## Screenshot tests
 
-Home, the Tile and three complications (battery, lock, closures) are rendered on the JVM with [Roborazzi](https://github.com/takahirom/roborazzi) and Robolectric, on a small round screen (192dp) and a large round screen (227dp), in English and Italian. No emulator and no watch. The pictures use made-up car data and the project's own drawings (the vector car, never a Tesla logo or render).
+Home, the car list, the Tile and three complications (battery, lock, closures) are rendered on the JVM with [Roborazzi](https://github.com/takahirom/roborazzi) and Robolectric, on a small round screen (192dp) and a large round screen (227dp), in English and Italian. No emulator and no watch. The pictures use made-up car data and the project's own drawings (the vector car, never a Tesla logo or render).
 
 ```sh
 cd android

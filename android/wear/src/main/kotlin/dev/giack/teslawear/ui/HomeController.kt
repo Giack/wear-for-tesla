@@ -42,6 +42,8 @@ data class HomeUi(
     val authRequired: Boolean = false,
     /** False in Bluetooth mode, where a role-limited command has to say that it needs Fleet mode. */
     val fleetMode: Boolean = false,
+    /** Account name of the active car, when Tesla has one. */
+    val carName: String? = null,
 )
 
 /** Fleet API spending this month against the user's budget. */
@@ -65,6 +67,7 @@ class HomeController(
      */
     private val refreshAfter: suspend (followUp: CommandFollowUp, onUpdate: (Snapshot) -> Unit) -> Snapshot? =
         { _, _ -> refresh(RefreshTrigger.AFTER_COMMAND) },
+    private val carName: () -> String? = { null },
 ) {
     private val _ui = MutableStateFlow(HomeUi())
     val ui: StateFlow<HomeUi> = _ui
@@ -159,7 +162,13 @@ class HomeController(
             usageText = u?.let { text(R.string.home_usage, it.usd, it.budgetUsd) },
             usageTone = u?.level ?: BudgetLevel.OK,
             fleetMode = u != null,
+            carName = carName()?.takeIf { it.isNotBlank() },
         )
+    }
+
+    /** Shows the snapshot already stored for the active car. Does not read or wake a car. */
+    fun showCached() {
+        scope.launch { show(snapshot()) }
     }
 
     private fun statusLine(s: Snapshot?): UiText? = listOfNotNull(

@@ -76,6 +76,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         execute = { cmd, p ->
             (graph.provisioned()?.router?.execute(cmd, p) ?: RouteOutcome.AuthRequired).also { Diag.i("App command $cmd → $it") }
         },
+        carName = { graph.setup.state.activeName },
         usage = {
             graph.provisioned()?.fleet?.let { UsageInfo(graph.meter.estimateUsd(), graph.meter.budgetUsd(), graph.meter.level()) }
         },
@@ -88,11 +89,31 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun open() = viewModelScope.launch {
         _frames.value = loadFrames()
         controller.open()
+        if (fillMissingCarNames()) {
+            controller.showCached()
+            graph.notifySurfaces(fromCache = true)
+        }
         if (_frames.value == null && graph.carImages.prepare(graph.secretsStore.renderOptions())) {
             _frames.value = loadFrames()
             graph.notifySurfaces()
         }
     }
+
+    /**
+     * A migrated install has the car but not the name Tesla shows. One vehicle-list read fills it in.
+     * That call does not wake any car, and it does not replace the snapshot already on screen.
+     */
+    private suspend fun fillMissingCarNames(): Boolean {
+        if (graph.namesAttempted) return false
+        if (graph.setup.state.cars.none { it.displayName.isBlank() && it.car.vin != null }) return false
+        val api = graph.provisioned()?.fleet?.takeIf { it.tokens.hasTokens }?.fleetApi ?: return false
+        graph.namesAttempted = true
+        val listed = runCatching { api.listVehicles() }.getOrNull() as? dev.giack.teslawear.core.fleet.FleetResult.Ok ?: return false
+        graph.setup.mergeFleetList(listed.value)
+        return true
+    }
+
+    fun showCached() = controller.showCached()
     /** The car profile may have changed (model, paint) while Settings was open: redraw the car. */
     fun reloadFrames() = viewModelScope.launch { _frames.value = loadFrames() }
     // Decoding renders or drawing the illustration takes too long for the main thread.
@@ -155,6 +176,12 @@ internal fun HomeContent(
                     androidx.compose.ui.res.painterResource(dev.giack.teslawear.R.drawable.ic_brand), contentDescription = null,
                     modifier = Modifier.height(16.dp),
                 )
+            }
+            val shownName = ui.carName
+            if (!shownName.isNullOrBlank()) {
+                item {
+                    Text(shownName, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, textAlign = TextAlign.Center)
+                }
             }
             item {
                 Text(ui.statusLine?.string() ?: stringResource(modelName(model)).uppercase(), fontSize = 11.sp,

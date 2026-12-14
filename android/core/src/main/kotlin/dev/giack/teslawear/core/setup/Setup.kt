@@ -1,17 +1,45 @@
 package dev.giack.teslawear.core.setup
 
+import dev.giack.teslawear.core.fleet.FleetVehicle
 import dev.giack.teslawear.protocol.BleFraming
 
 enum class BleKeyStatus { NONE, PENDING, PAIRED }
 
-data class SetupState(
-    val car: Car? = null,
+/**
+ * One car on the account. The BLE key is the watch's own key; [bleKey] records whether this car has
+ * accepted it. Another car keeps its own status.
+ */
+data class AccountCar(
+    val car: Car,
+    val displayName: String = "",
     val profile: CarProfile? = null,
     val bleKey: BleKeyStatus = BleKeyStatus.NONE,
+)
+
+data class SetupState(
+    val cars: List<AccountCar> = emptyList(),
+    /** Advertised local name of the car commands, the Tile and complications follow. */
+    val activeLocalName: String? = null,
     val fleetEnabled: Boolean = false,
+    /**
+     * Profile chosen before a car exists (Bluetooth onboarding asks for the picture first).
+     * Copied onto the car when one is chosen.
+     */
+    val pendingProfile: CarProfile? = null,
 ) {
+    val active: AccountCar? get() = cars.firstOrNull { it.car.localName == activeLocalName }
+    val car: Car? get() = active?.car
+    val profile: CarProfile? get() = active?.profile ?: pendingProfile
+    val bleKey: BleKeyStatus get() = active?.bleKey ?: BleKeyStatus.NONE
+
+    /** Name Tesla gave the car. Empty until the account list has been read. */
+    val activeName: String get() = active?.displayName?.trim().orEmpty()
+
     /** Usable: Fleet mode reaches the car by VIN, otherwise a paired BLE key is needed. */
-    val isConfigured: Boolean get() = car != null && (bleKey == BleKeyStatus.PAIRED || (fleetEnabled && car.vin != null))
+    val isConfigured: Boolean get() = car != null && (bleKey == BleKeyStatus.PAIRED || (fleetEnabled && car?.vin != null))
+
+    /** Fleet is on, cars are known, and the user has not chosen one yet. */
+    val needsCarChoice: Boolean get() = fleetEnabled && active == null && cars.any { it.car.vin != null }
 }
 
 /** The car the watch drives: found by its advertised local name. Commands also need the VIN (it is part of every signature). */
@@ -38,32 +66,65 @@ interface SetupStore {
 class Setup(private val store: SetupStore) {
     val state: SetupState get() = store.load() ?: SetupState()
 
-    /** A BLE key belongs to one car: another car starts unpaired. */
-    fun chooseCar(car: Car) = update {
-        if (it.car?.localName == car.localName) it.copy(car = car) else it.copy(car = car, bleKey = BleKeyStatus.NONE)
+    /**
+     * Bluetooth onboarding found [car]. A new car starts unpaired; a car already stored keeps the
+     * pairing it had. The chosen car becomes the active one.
+     */
+    fun chooseCar(car: Car) = update { state ->
+        state.withCar(car, displayName = state.cars.firstOrNull { it.car.localName == car.localName }?.displayName.orEmpty())
     }
 
     fun pickProfile(model: CarModel, paint: String, wheels: String) =
-        update { it.copy(profile = CarProfile(model, paint, wheels, ProfileSource.USER)) }
+        update { it.withProfile(CarProfile(model, paint, wheels, ProfileSource.USER)) }
 
     fun applyFleetProfile(model: CarModel, paint: String, wheels: String) =
-        update { it.copy(profile = CarProfile(model, paint, wheels, ProfileSource.FLEET)) }
+        update { it.withProfile(CarProfile(model, paint, wheels, ProfileSource.FLEET)) }
 
+    /** Turns Fleet mode on and makes [vin] the active car, keeping that car's pairing if it was already stored. */
     fun enableFleet(vin: String) = update {
-        val car = Car.fromVin(vin)
-        if (it.car?.localName == car.localName) it.copy(car = car, fleetEnabled = true)
-        else it.copy(car = car, bleKey = BleKeyStatus.NONE, fleetEnabled = true)
+        it.withCar(Car.fromVin(vin), displayName = it.cars.firstOrNull { car -> car.car.vin == vin }?.displayName.orEmpty())
+            .copy(fleetEnabled = true)
     }
 
     fun disableFleet() = update { it.copy(fleetEnabled = false) }
 
-    fun bleKeyRequested() = update { it.copy(bleKey = BleKeyStatus.PENDING) }
+    fun bleKeyRequested() = updateActiveBle(BleKeyStatus.PENDING)
 
-    fun bleKeyPaired() = update { it.copy(bleKey = BleKeyStatus.PAIRED) }
+    fun bleKeyPaired() = updateActiveBle(BleKeyStatus.PAIRED)
+
+    /** Makes [vin] the active car. Pairing, profiles and cached state are left as they are. */
+    fun selectCar(vin: String) = update { state ->
+        val match = state.cars.firstOrNull { it.car.vin == vin } ?: return@update state
+        state.copy(activeLocalName = match.car.localName)
+    }
+
+    /**
+     * Folds the account's vehicle list into the garage. A car already stored keeps its pairing and
+     * profile. The active car stays active. Cars the list does not mention stay, so a paired car is
+     * not dropped when the list is short.
+     */
+    fun mergeFleetList(vehicles: List<FleetVehicle>) = update { state ->
+        val listed = vehicles.map { vehicle ->
+            val car = Car.fromVin(vehicle.vin)
+            val prev = state.cars.firstOrNull { it.car.vin == vehicle.vin || it.car.localName == car.localName }
+            AccountCar(
+                car = car,
+                displayName = vehicle.displayName.ifBlank { prev?.displayName.orEmpty() },
+                profile = prev?.profile ?: state.pendingProfile,
+                bleKey = prev?.bleKey ?: BleKeyStatus.NONE,
+            )
+        }
+        val listedNames = listed.map { it.car.localName }.toSet()
+        val kept = state.cars.filter { it.car.localName !in listedNames }
+        val cars = listed + kept
+        val active = state.activeLocalName?.takeIf { name -> cars.any { it.car.localName == name } }
+            ?: cars.singleOrNull()?.car?.localName
+        state.copy(cars = cars, activeLocalName = active, pendingProfile = null)
+    }
 
     fun reset() = store.save(SetupState())
 
-    /** Forgets the car, its profile and key status: the next launch starts onboarding again. */
+    /** Forgets every car, profile and key status: the next launch starts onboarding again. */
     fun removeCar() = reset()
 
     /**
@@ -72,14 +133,41 @@ class Setup(private val store: SetupStore) {
      */
     fun adoptImportedSecrets(vin: String, hasBleKey: Boolean) {
         if (store.load() != null) return
+        val car = Car.fromVin(vin)
         store.save(
             SetupState(
-                car = Car.fromVin(vin),
-                bleKey = if (hasBleKey) BleKeyStatus.PAIRED else BleKeyStatus.NONE,
+                cars = listOf(AccountCar(car, bleKey = if (hasBleKey) BleKeyStatus.PAIRED else BleKeyStatus.NONE)),
+                activeLocalName = car.localName,
                 fleetEnabled = true,
             ),
         )
     }
 
+    private fun updateActiveBle(status: BleKeyStatus) = update { state ->
+        val active = state.active ?: return@update state
+        state.copy(cars = state.cars.map { if (it.car.localName == active.car.localName) it.copy(bleKey = status) else it })
+    }
+
     private fun update(change: (SetupState) -> SetupState) = store.save(change(state))
+}
+
+private fun SetupState.withCar(car: Car, displayName: String): SetupState {
+    val idx = cars.indexOfFirst { it.car.localName == car.localName }
+    val cars = if (idx >= 0) {
+        cars.toMutableList().also { list ->
+            val prev = list[idx]
+            list[idx] = prev.copy(car = car, displayName = displayName.ifBlank { prev.displayName }, profile = prev.profile ?: pendingProfile)
+        }
+    } else {
+        cars + AccountCar(car, displayName = displayName, profile = pendingProfile, bleKey = BleKeyStatus.NONE)
+    }
+    return copy(cars = cars, activeLocalName = car.localName, pendingProfile = null)
+}
+
+private fun SetupState.withProfile(profile: CarProfile): SetupState {
+    val active = active ?: return copy(pendingProfile = profile)
+    return copy(
+        cars = cars.map { if (it.car.localName == active.car.localName) it.copy(profile = profile) else it },
+        pendingProfile = null,
+    )
 }

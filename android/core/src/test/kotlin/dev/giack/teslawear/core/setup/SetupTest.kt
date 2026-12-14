@@ -31,14 +31,16 @@ class SetupTest {
         assertEquals(true, afterRestart.isConfigured)
     }
 
-    @Test fun choosingAnotherCarForgetsTheBleKey() {
+    @Test fun choosingAnotherCarStartsThatCarUnpairedAndKeepsTheFirst() {
         val setup = Setup(store)
         setup.chooseCar(Car(localName = "S594b5b8d14ca042bC"))
         setup.bleKeyRequested()
         setup.bleKeyPaired()
         setup.chooseCar(Car(localName = "S0123456789abcdefC"))
+        assertEquals("S0123456789abcdefC", setup.state.car?.localName)
         assertEquals(BleKeyStatus.NONE, setup.state.bleKey)
         assertEquals(false, setup.state.isConfigured)
+        assertEquals(BleKeyStatus.PAIRED, setup.state.cars.first { it.car.localName == "S594b5b8d14ca042bC" }.bleKey)
     }
 
     @Test fun fleetProfileReplacesThePickedOne() {
