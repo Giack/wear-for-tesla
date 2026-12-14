@@ -52,6 +52,7 @@ import dev.giack.teslawear.core.QuickAction
 import dev.giack.teslawear.core.RefreshTrigger
 import dev.giack.teslawear.core.RouteOutcome
 import dev.giack.teslawear.core.ToggleResolver
+import dev.giack.teslawear.core.setup.CarModel
 import dev.giack.teslawear.core.usage.BudgetLevel
 import dev.giack.teslawear.diag.Diag
 import dev.giack.teslawear.graph
@@ -110,8 +111,39 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 fun HomeScreen(vm: HomeViewModel, onOpenSetup: () -> Unit) {
     val ui by vm.controller.ui.collectAsState()
     val frames by vm.frames.collectAsState()
+    HomeContent(
+        ui = ui,
+        frames = frames,
+        model = vm.model,
+        nearbySupported = vm.nearbySupported,
+        nearbyArmed = vm.nearbyArmed,
+        onOpenSetup = onOpenSetup,
+        onRefresh = { vm.refreshNow() },
+        onSend = { vm.send(it) },
+        onAdjustTemp = vm::adjustTemp,
+        onCancelNearby = { vm.cancelNearby() },
+    )
+}
+
+/**
+ * Home without the view model, so a screenshot test can draw sample data.
+ * [now] is the clock command labels are resolved against. The production screen uses the current time.
+ */
+@Composable
+internal fun HomeContent(
+    ui: HomeUi,
+    frames: List<ImageBitmap>?,
+    model: CarModel?,
+    nearbySupported: Boolean,
+    nearbyArmed: StateFlow<Armed?>,
+    onOpenSetup: () -> Unit,
+    onRefresh: () -> Unit,
+    onSend: (QuickAction) -> Unit,
+    onAdjustTemp: (Float) -> Unit,
+    onCancelNearby: () -> Unit,
+    now: Long = System.currentTimeMillis(),
+) {
     val s = ui.snapshot
-    val now = System.currentTimeMillis()
     val state = rememberTransformingLazyColumnState()
     val resources = androidx.compose.ui.platform.LocalContext.current.resources
     fun label(a: QuickAction) = commandText(ToggleResolver.resolve(a, s, now).command).resolve(resources)
@@ -125,7 +157,7 @@ fun HomeScreen(vm: HomeViewModel, onOpenSetup: () -> Unit) {
                 )
             }
             item {
-                Text(ui.statusLine?.string() ?: stringResource(modelName(vm.model)).uppercase(), fontSize = 11.sp,
+                Text(ui.statusLine?.string() ?: stringResource(modelName(model)).uppercase(), fontSize = 11.sp,
                     color = TeslaColors.Muted, letterSpacing = 1.sp)
             }
             item { CarView(frames, Modifier.fillMaxWidth(0.82f).height(64.dp)) }
@@ -150,18 +182,18 @@ fun HomeScreen(vm: HomeViewModel, onOpenSetup: () -> Unit) {
                             color = if (ui.messageIsError) TeslaColors.Red else TeslaColors.Muted)
                     } else {
                         // Reads never wake the car on their own; this is how the user asks for fresh data.
-                        TextButton(onClick = { vm.refreshNow() }, enabled = !ui.busy, modifier = Modifier.fillMaxWidth().height(32.dp)) {
+                        TextButton(onClick = onRefresh, enabled = !ui.busy, modifier = Modifier.fillMaxWidth().height(32.dp)) {
                             Text(stringResource(R.string.home_refresh), fontSize = 12.sp, maxLines = 1, color = TeslaColors.Muted)
                         }
                     }
                 }
             }
-            item { ActionGrid(listOf(QuickAction.LOCK, QuickAction.FRUNK, QuickAction.TRUNK), s, ui.busy, vm, ::label) }
-            if (vm.nearbySupported) item { NearbySection(vm, s, now) }
-            item { ClimateSection(s, ui.pendingTemp, ui.busy, vm) }
-            item { ActionGrid(listOf(QuickAction.CHARGE_PORT, QuickAction.WINDOWS), s, ui.busy, vm, ::label) }
-            item { ActionGrid(listOf(QuickAction.LIGHTS, QuickAction.HORN), s, ui.busy, vm, ::label) }
-            item { ActionGrid(listOf(QuickAction.SENTRY, QuickAction.CHARGING, QuickAction.UNLATCH_DOOR), s, ui.busy, vm, ::label) }
+            item { ActionGrid(listOf(QuickAction.LOCK, QuickAction.FRUNK, QuickAction.TRUNK), s, ui.busy, onSend, ::label) }
+            if (nearbySupported) item { NearbySection(nearbyArmed, onCancelNearby, s, now) }
+            item { ClimateSection(s, ui.pendingTemp, ui.busy, onAdjustTemp, onSend) }
+            item { ActionGrid(listOf(QuickAction.CHARGE_PORT, QuickAction.WINDOWS), s, ui.busy, onSend, ::label) }
+            item { ActionGrid(listOf(QuickAction.LIGHTS, QuickAction.HORN), s, ui.busy, onSend, ::label) }
+            item { ActionGrid(listOf(QuickAction.SENTRY, QuickAction.CHARGING, QuickAction.UNLATCH_DOOR), s, ui.busy, onSend, ::label) }
             if (!ui.fleetMode) {
                 item {
                     Text(
@@ -199,12 +231,12 @@ fun HomeScreen(vm: HomeViewModel, onOpenSetup: () -> Unit) {
 
 @Composable
 private fun ActionGrid(
-    actions: List<QuickAction>, s: dev.giack.teslawear.core.Snapshot?, busy: Boolean, vm: HomeViewModel, label: (QuickAction) -> String,
+    actions: List<QuickAction>, s: dev.giack.teslawear.core.Snapshot?, busy: Boolean, onSend: (QuickAction) -> Unit, label: (QuickAction) -> String,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
         actions.forEach { a ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                HoldToConfirmButton(iconFor(a, s), label(a), active = actionActive(a, s), size = 52.dp, enabled = !busy) { vm.send(a) }
+                HoldToConfirmButton(iconFor(a, s), label(a), active = actionActive(a, s), size = 52.dp, enabled = !busy) { onSend(a) }
                 Text(
                     stringResource(actionName(a)), fontSize = 11.sp, color = TeslaColors.Muted, textAlign = TextAlign.Center, maxLines = 1,
                     modifier = Modifier.width(64.dp).padding(top = 3.dp),
@@ -219,9 +251,9 @@ private fun ActionGrid(
  * shows the armed command with the minutes left and a one-tap cancel.
  */
 @Composable
-private fun NearbySection(vm: HomeViewModel, s: Snapshot?, now: Long) {
+private fun NearbySection(armedFlow: StateFlow<Armed?>, onCancel: () -> Unit, s: Snapshot?, now: Long) {
     val context = LocalContext.current
-    val armed by vm.nearbyArmed.collectAsState()
+    val armed by armedFlow.collectAsState()
     // A clock that ticks only while something is armed and this screen is shown: the chip counts down
     // and goes away at the deadline. Nothing runs in the background for it.
     val clock by produceState(System.currentTimeMillis(), armed) {
@@ -244,7 +276,7 @@ private fun NearbySection(vm: HomeViewModel, s: Snapshot?, now: Long) {
             )
             val cancelDescription = stringResource(R.string.nearby_cancel_description)
             TextButton(
-                onClick = { vm.cancelNearby() },
+                onClick = onCancel,
                 modifier = Modifier.padding(top = 2.dp).height(48.dp).semantics { contentDescription = cancelDescription },
             ) {
                 Text(stringResource(R.string.nearby_cancel), fontSize = 13.sp, maxLines = 1, color = TeslaColors.Red)
@@ -293,7 +325,13 @@ private fun BatteryBar(pct: Int?, limitPct: Int?) {
 
 /** Cabin temperature and climate state from the car, plus the set point with ‹ › to change it. */
 @Composable
-private fun ClimateSection(s: dev.giack.teslawear.core.Snapshot?, pending: Float?, busy: Boolean, vm: HomeViewModel) {
+private fun ClimateSection(
+    s: dev.giack.teslawear.core.Snapshot?,
+    pending: Float?,
+    busy: Boolean,
+    onAdjustTemp: (Float) -> Unit,
+    onSend: (QuickAction) -> Unit,
+) {
     val on = s?.climateOn
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -314,13 +352,13 @@ private fun ClimateSection(s: dev.giack.teslawear.core.Snapshot?, pending: Float
         val target = pending ?: s?.setTempC ?: HomeController.DEFAULT_TEMP
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(top = 4.dp)) {
-            TempStepButton("−", stringResource(R.string.climate_lower)) { vm.adjustTemp(-0.5f) }
+            TempStepButton("−", stringResource(R.string.climate_lower)) { onAdjustTemp(-0.5f) }
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(56.dp)) {
                 Text(temperatureText(target).string(), fontSize = 18.sp, maxLines = 1,
                     color = if (pending != null) TeslaColors.Accent else TeslaColors.Ink)
                 Text(stringResource(R.string.climate_set), fontSize = 10.sp, color = TeslaColors.Muted)
             }
-            TempStepButton("+", stringResource(R.string.climate_raise)) { vm.adjustTemp(+0.5f) }
+            TempStepButton("+", stringResource(R.string.climate_raise)) { onAdjustTemp(+0.5f) }
         }
         // Climate on/off lives here, next to the temperatures it controls.
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 4.dp)) {
@@ -328,7 +366,7 @@ private fun ClimateSection(s: dev.giack.teslawear.core.Snapshot?, pending: Float
                 iconFor(QuickAction.CLIMATE),
                 stringResource(if (on == true) R.string.command_climate_off else R.string.command_climate_on),
                 active = on == true, size = 52.dp, enabled = !busy,
-            ) { vm.send(QuickAction.CLIMATE) }
+            ) { onSend(QuickAction.CLIMATE) }
             Text(stringResource(if (on == true) R.string.climate_turn_off else R.string.climate_turn_on), fontSize = 11.sp, color = TeslaColors.Muted, modifier = Modifier.padding(top = 3.dp))
         }
     }

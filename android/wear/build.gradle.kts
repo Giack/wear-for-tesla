@@ -1,6 +1,10 @@
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import org.gradle.api.tasks.testing.Test
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.roborazzi)
 }
 
 android {
@@ -22,6 +26,11 @@ android {
     }
 
     buildFeatures { compose = true }
+
+    // Screenshot tests render layouts with Robolectric, which needs the merged resources.
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 
     // Public build: open source, nothing owned by Tesla. Personal build: the maintainer's own, with
     // Tesla-owned material in git-ignored src/personal (ADR-0002); declared only when present.
@@ -121,4 +130,43 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(kotlin("test-junit"))
     testImplementation(libs.coroutines.test)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.compose.ui.test.junit4)
+    // Debug, not test: AGP only generates library R classes for the variant under test, and
+    // Robolectric needs those classes to inflate a Tile and draw a complication. The manifests
+    // declare no permissions. Release does not get these libraries.
+    debugImplementation(libs.wear.tiles.renderer)
+    debugImplementation(libs.wear.complications.rendering)
+}
+
+// Goldens live in the repo. A failed verify writes the new image and a before/diff/after
+// comparison under build/outputs/roborazzi, which CI uploads.
+@OptIn(ExperimentalRoborazziApi::class)
+fun configureScreenshotGoldens() {
+    roborazzi {
+        outputDir.set(layout.projectDirectory.dir("src/test/snapshots"))
+        compare {
+            outputDir.set(layout.buildDirectory.dir("outputs/roborazzi"))
+        }
+    }
+}
+configureScreenshotGoldens()
+
+// Roborazzi turns the existing unit-test task into the recorder. Skip the screenshots unless that
+// task was asked to record or verify, so `./gradlew test` does not boot Robolectric.
+tasks.withType<Test>().configureEach {
+    // Curved clock text draws through PathIterator, which reflects into java.nio on JDK 16+.
+    jvmArgs("--add-opens=java.base/java.nio=ALL-UNNAMED")
+    doFirst {
+        val screenshotRun = listOf("roborazzi.test.record", "roborazzi.test.verify", "roborazzi.test.compare")
+            .any { key ->
+                val value = systemProperties[key]
+                value == true || value == "true"
+            }
+        if (!screenshotRun) {
+            filter.excludeTestsMatching("dev.giack.teslawear.screenshot.*")
+        }
+    }
 }

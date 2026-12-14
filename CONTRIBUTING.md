@@ -28,6 +28,20 @@ cd android
 
 The APK lands in `android/wear/build/outputs/apk/public/release/`. To try it on a watch, see the [install guide](https://giack.github.io/wear-for-tesla/install/).
 
+## Screenshot tests
+
+Home, the Tile and three complications (battery, lock, closures) are rendered on the JVM with [Roborazzi](https://github.com/takahirom/roborazzi) and Robolectric, on a small round screen (192dp) and a large round screen (227dp), in English and Italian. No emulator and no watch. The pictures use made-up car data and the project's own drawings (the vector car, never a Tesla logo or render).
+
+```sh
+cd android
+./gradlew :wear:recordRoborazziPublicDebug --tests 'dev.giack.teslawear.screenshot.*'   # rewrite the goldens after a visual change
+./gradlew :wear:verifyRoborazziPublicDebug --tests 'dev.giack.teslawear.screenshot.*'   # what CI runs; a different pixel fails the build
+```
+
+`recordRoborazziPublicDebug` is the one command that regenerates the goldens. Commit the PNGs it writes under `android/wear/src/test/snapshots/`. CI runs the verify command in its own job. When an image differs, that job fails and uploads the previous golden, the new image, and a before/diff/after comparison. The home clock is drawn in UTC; the test sets that zone, so a laptop in another timezone still matches.
+
+The ordinary `./gradlew test` does not render these screens, so a logic-only change stays fast. A new screen follows the classes in `android/wear/src/test/kotlin/dev/giack/teslawear/screenshot/`: sample data only, both sizes, both languages, then record and commit.
+
 Project layout:
 
 | Module | What it holds |
@@ -40,7 +54,7 @@ Project layout:
 
 ## Making a change
 
-- **Tests:** logic belongs in `protocol` or `core` (or in plain classes in `wear`) where JVM tests can cover it. Add a failing test first, then the fix. Behaviour only a watch or a car can show (Bluetooth, Keystore, Tile rendering) is described in the pull request with what you checked on which device.
+- **Tests:** logic belongs in `protocol` or `core` (or in plain classes in `wear`) where JVM tests can cover it. Add a failing test first, then the fix. Behaviour only a watch or a car can show (Bluetooth, Keystore) is described in the pull request with what you checked on which device. Home, the Tile and the complications are covered by the screenshot tests above.
 - **Style:** match the code around you: naming, comment density (comments say *why*), small functions, no new dependency without a reason in the pull request.
 - **Text:** every user-visible string goes in `values/strings.xml` (English) and `values-it/strings.xml` (Italian). If you do not speak Italian, say so and the maintainer will translate. A further language is a new `values-xx/strings.xml`; see [Add a language](#add-a-language).
 - **Docs:** if behaviour changes, update `docs/` in the same pull request (`pip install -r requirements-site.txt && mkdocs build --strict`).
@@ -66,7 +80,7 @@ cd android
 ./gradlew :wear:lintPublicRelease
 ```
 
-On a watch or emulator, set the system language to the one you added and walk through onboarding, the home screen, hold to confirm, and Settings. The JVM tests do not render those screens.
+On a watch or emulator, set the system language to the one you added and walk through onboarding, the home screen, hold to confirm, and Settings. The screenshot tests render Home, the Tile and the complications in English and Italian. Onboarding, hold to confirm and Settings are still only checked on a device.
 
 ## Add a car model
 

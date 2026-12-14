@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.kotlin.serialization) apply false
     alias(libs.plugins.protobuf) apply false
+    alias(libs.plugins.roborazzi) apply false
 }
 
 // VS Code's Java extension builds this project in the background; terminal builds (env.sh sets
