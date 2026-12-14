@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only. Release does not merge this file. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <!-- Compose screenshot host. No launcher filter, so it is not an icon on the watch. -->
+        <activity
+            android:name="dev.giack.teslawear.ui.ScreenshotHostActivity"
+            android:exported="false" />
+        <!-- The tile and complication renderers pull the watch-face library in for its resources.
+             This app is not a watch face, so those entry points stay out of the debug APK. -->
+        <activity
+            android:name="androidx.wear.watchface.ComplicationHelperActivity"
+            tools:node="remove" />
+        <service
+            android:name="androidx.wear.watchface.control.WatchFaceControlService"
+            tools:node="remove" />
+    </application>
+</manifest>
