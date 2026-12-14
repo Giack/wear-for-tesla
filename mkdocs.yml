@@ -44,6 +44,7 @@ nav:
   - Fleet API budget: budget.md
   - Troubleshooting: troubleshooting.md
   - Privacy: privacy.md
+  - NFC Keycard study: adr-0003-nfc-keycard.md
   - Disclaimer: disclaimer.md
 
 extra_css:
