@@ -4,6 +4,17 @@ Notes written by hand for changes that need more than a pull request title: what
 
 A section heading is exactly the tag (`## v0.8.0`), so the workflow can find it.
 
+## v0.11.0
+
+### Upgrading
+
+- Nothing to do. Install the new APK over the old one. Arm **When nearby** from anywhere: you no longer have to be next to the car the first time.
+
+### Fixed
+
+- **When nearby works away from the car.** Wear OS refuses "companion device" associations to apps other than its own, so arming away from the car always answered **First time: arm next to the car**, even after arming next to it. The watch now hands Android a Bluetooth scan filtered on the car's address for the ten minutes of the arm, and the app is woken when the car is seen. It also catches a car that was already in range when you armed.
+- The companion device permission is gone from the manifest.
+
 ## v0.10.1
 
 ### Changed

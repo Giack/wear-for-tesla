@@ -31,9 +31,9 @@ It is **off until you arm a command**. Nothing is watched, scanned or sent befor
 
 The command is the one the confirmation screen names, such as **Open frunk**, **Close trunk** or **Lock**. The watch does not pick a different direction when the car appears.
 
-**Arm the first time next to the car.** The first time, the watch asks for two things: permission to show notifications, and the system's consent to watch for your car. To ask for that consent, Wear OS has to find the car over Bluetooth, so it must be in range. The dialog names the car by its Bluetooth name (a code starting with `S`), not by its VIN. After that, it is not asked again, and you can arm from anywhere. Armed far from the car before that, the watch says **First time: arm next to the car**.
+You can arm from anywhere, the first time too. The first time, the watch asks for permission to show notifications.
 
-If the car is already in range when you arm, the command goes out at once. If the watch cannot tell — Android allows only five Bluetooth scans every 30 seconds, so a check is sometimes skipped — it says so. Step out of range and back in while the command stays armed, or wait: the watch tries once more when a scan is allowed, and it also tries one direct connection to the car it already knows. That connection does not wake the car.
+If the car is already in range when you arm, the command goes out at once. If the watch cannot tell, because Android allows only five Bluetooth scans every 30 seconds and a check is sometimes skipped, it says so. The command stays armed, and the system's scan sends it as soon as it sees the car, even if the car was there all along.
 
 ## What happens next
 
@@ -73,24 +73,25 @@ As with the usual buttons, the choice follows the car's known state: **Lock** is
 
 The command is sent only over Bluetooth, with the watch's BLE key, to the car the watch already knows. It never goes through Fleet mode or the Fleet API, it never wakes the car, and it never spends the [Fleet API budget](budget.md).
 
-The watch does not scan while it waits. It asks Wear OS to watch for the car's Bluetooth address, and the app runs only when the car appears. Watching stops when the command is sent, cancelled or expired. Nothing of the app runs while it waits, so arming costs no battery of its own. The check at arming, and at most one follow-up when that check could not run, are the only scans. There is no continuous scan, and no new permission.
+The app does not scan while it waits. It hands Android a Bluetooth scan filtered on the car's address. The filter runs in the watch's Bluetooth chip, and the app is woken only when the car is seen. The system's scan stops when the command is sent, cancelled or expired, so it runs for ten minutes at most. Nothing of the app runs while it waits. Apart from that scan, the only checks are one when you arm and at most one follow-up when that one could not run. No new permission is needed.
 
 The app needs to have seen the car once over Bluetooth to know its address. If it has not, it says **Open the app next to the car once, then try again**.
 
 ## Watches that cannot do it
 
-The feature needs the watch to support companion devices. If yours does not, **When nearby** is not shown.
+The feature needs a watch with Bluetooth LE, which every Wear OS watch has. If yours does not, **When nearby** is not shown.
+
+Until v0.10.1 the feature asked Wear OS to watch for the car as a "companion device". Wear OS refuses that to apps other than the system's own, so the watch always answered **First time: arm next to the car**. From v0.11.0 it uses a Bluetooth scan instead, and that message is gone.
 
 ## Troubleshooting
 
-### The command never runs, and you were already next to the car
+### The watch says it could not see the car
 
-Wear OS reports the car arriving. It does not report that the car was already there. The app checks once when you arm. That check is one Bluetooth scan, and Android allows only five scans every 30 seconds, so the check is sometimes skipped. A skipped check is not the same as "the car is away".
+The app checks once when you arm. That check is one Bluetooth scan, and Android allows only five scans every 30 seconds, so the check is sometimes skipped. A skipped check is not the same as "the car is away".
 
 ![Armed · Open frunk. The watch could not see the car, and the command stays armed.](assets/screens/nearby-not-seen.png)
 
-- If the watch says it could not see the car, the command is still armed. Step out of Bluetooth range and back in, or stay: the watch tries one more check when a scan is allowed, and one direct connection to the car it already knows. The connection does not wake the car.
-- Arm again next to the car once a few seconds have passed, so the scan limit has cleared.
+The command is still armed. The system's scan keeps looking for the car and sends the command when it sees it, also if the car was there from the start.
 
 ### "Not sent"
 
@@ -98,7 +99,7 @@ The car was in range, but the command did not go through. The watch tries again 
 
 ### Nothing happens, then the window expires
 
-The command was armed, the car did not come into range, and the watch could not see it at the start. You get a short notification such as "Expired · Open frunk". Cancel and arm again next to the car, or walk away and back while it is still armed.
+The command was armed and the system's scan did not see the car in ten minutes. You get a short notification such as "Expired · Open frunk". Check that Bluetooth is on and that the watch is not in power saving mode, which can hold scans back, then arm again.
 
 ### It ran twice
 
