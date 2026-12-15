@@ -9,6 +9,7 @@ import dev.giack.teslawear.core.BleRange
 import dev.giack.teslawear.core.RangeReading
 import dev.giack.teslawear.core.Snapshot
 import dev.giack.teslawear.diag.Diag
+import dev.giack.teslawear.core.setup.VehicleScope
 import dev.giack.teslawear.protocol.BleFraming
 import dev.giack.teslawear.protocol.CommandExecutor
 import dev.giack.teslawear.protocol.CommandResult
@@ -34,7 +35,7 @@ import kotlinx.coroutines.launch
 /** Bluetooth path: scan by local name, GATT transport, idle disconnect after 10 s. */
 class AndroidBleLink(
     private val context: Context,
-    vin: String,
+    private val vin: String,
     private val key: EcdhKey,
     cache: SessionCache,
     pins: VehicleKeyPins,
@@ -57,7 +58,7 @@ class AndroidBleLink(
     private fun seen(device: BluetoothDevice) {
         lastDevice = device
         lastSeenMs = nowMs()
-        knownCar(context).edit().putString(KEY_ADDRESS, device.address).apply()
+        knownCar(context).edit().putString(VehicleScope.bleAddressKey(vin), device.address).apply()
     }
 
     private fun permitted(): Boolean = scanner.permissionsOk()
@@ -169,7 +170,7 @@ class AndroidBleLink(
     @android.annotation.SuppressLint("MissingPermission")
     private fun useKnownCar(): Boolean {
         if (context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED) return false
-        val address = knownCarAddress(context) ?: return false.also { Diag.i("BLE direct: no car seen yet (open the app near the car once)") }
+        val address = knownCarAddress(context, vin) ?: return false.also { Diag.i("BLE direct: no car seen yet (open the app near the car once)") }
         val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.takeIf { it.isEnabled } ?: return false
         if (!transport.isConnected) lastDevice = adapter.getRemoteDevice(address)
         return true
@@ -247,11 +248,22 @@ class AndroidBleLink(
     }
 
     companion object {
-        private const val KEY_ADDRESS = "address"
         private fun knownCar(context: Context) = context.getSharedPreferences("ble_known_car", Context.MODE_PRIVATE)
 
-        /** The car's Bluetooth address from the last successful scan; null if none was seen yet. */
-        fun knownCarAddress(context: Context): String? = knownCar(context).getString(KEY_ADDRESS, null)
+        /**
+         * This car's Bluetooth address from the last successful scan. A single-car install's address
+         * is copied onto the car the first time it is asked for, so an upgrade does not have to scan again.
+         */
+        fun knownCarAddress(context: Context, vin: String?): String? {
+            if (vin.isNullOrBlank()) return null
+            val prefs = knownCar(context)
+            val key = VehicleScope.bleAddressKey(vin)
+            if (!prefs.contains(key)) {
+                val legacy = prefs.getString(VehicleScope.LEGACY_BLE_ADDRESS, null)
+                if (legacy != null) prefs.edit().putString(key, legacy).apply()
+            }
+            return prefs.getString(key, null)
+        }
 
         /** Forgets the car's Bluetooth address (car removed). */
         fun forgetKnownCar(context: Context) = knownCar(context).edit().clear().apply()

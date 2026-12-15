@@ -301,4 +301,12 @@
     <string name="nearby_unchecked">Armed · %1$s. Couldn\'t see the car — if you\'re next to it, step away and back.</string>
     <string name="nearby_unchecked_hint">Couldn\'t see the car. If you\'re next to it, step away and back.</string>
     <string name="nearby_hold_caption">Nearby</string>
+    <string name="setup_cars">Cars</string>
+    <string name="complication_named">%1$s · %2$s</string>
+    <string name="car_select_title">Choose a car</string>
+    <string name="car_select_active">%1$s · in use</string>
+    <string name="car_select_empty">No cars on this account</string>
+    <string name="car_select_failed">Couldn\'t load the cars</string>
+    <string name="car_unnamed">Unnamed car</string>
+    <string name="car_select_cached">Shows the last reading. Does not wake the car.</string>
 </resources>

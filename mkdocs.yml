@@ -41,9 +41,11 @@ nav:
   - When nearby: nearby.md
   - Complications: complications.md
   - Fleet mode: fleet-mode.md
+  - More than one car: multiple-cars.md
   - Fleet API budget: budget.md
   - Troubleshooting: troubleshooting.md
   - Privacy: privacy.md
+  - NFC Keycard study: adr-0003-nfc-keycard.md
   - Disclaimer: disclaimer.md
 
 extra_css:

@@ -4,22 +4,27 @@ import android.app.Application
 import android.content.Context
 import dev.giack.teslawear.background.BackgroundRefreshWorker
 import dev.giack.teslawear.ble.AndroidBleLink
-import dev.giack.teslawear.core.BleLink
 import dev.giack.teslawear.core.CloudLink
-import dev.giack.teslawear.core.CommandRouter
+import dev.giack.teslawear.core.setup.ActiveCarCommands
 import dev.giack.teslawear.core.Snapshot
 import dev.giack.teslawear.core.StatusRefresher
 import dev.giack.teslawear.core.TileCommandSelection
 import dev.giack.teslawear.core.fleet.FleetApiClient
 import dev.giack.teslawear.core.fleet.FleetCarConfig
+import dev.giack.teslawear.core.fleet.FleetResult
 import dev.giack.teslawear.core.fleet.FleetTransport
+import dev.giack.teslawear.core.fleet.FleetVehicle
 import dev.giack.teslawear.core.fleet.OAuthClient
 import dev.giack.teslawear.core.fleet.TokenProvider
+import dev.giack.teslawear.core.fleet.VehicleApi
 import dev.giack.teslawear.core.setup.ProfileSource
 import dev.giack.teslawear.core.setup.Setup
+import dev.giack.teslawear.core.setup.VehicleScope
+import dev.giack.teslawear.core.setup.selectActiveCar
 import dev.giack.teslawear.core.usage.UsageMeter
 import dev.giack.teslawear.data.DataStoreSnapshotRepository
 import dev.giack.teslawear.data.EncryptedTokenStore
+import dev.giack.teslawear.data.adoptScopedPrefs
 import dev.giack.teslawear.data.KeystoreEcdhKey
 import dev.giack.teslawear.data.PrefsRegionStore
 import dev.giack.teslawear.data.PrefsSessionCache
@@ -74,7 +79,13 @@ class AppGraph(private val context: Context) {
 
     /** Invoked after every snapshot save (Tile and complication refresh hook up here). */
     var onSnapshotSaved: (Snapshot) -> Unit = {}
-    val snapshots = DataStoreSnapshotRepository(context) { onSnapshotSaved(it) }
+    val snapshots = DataStoreSnapshotRepository(context, activeVin = { setup.state.car?.vin }) { onSnapshotSaved(it) }
+
+    /** Tile redraws requested by a car switch skip the Bluetooth read for a moment. */
+    @Volatile private var cacheOnlyUntilMs = 0L
+
+    /** One account-list read per process when a car still has no name. Not a wake. */
+    @Volatile var namesAttempted = false
 
     private var provisioned: Provisioned? = null
 
@@ -88,10 +99,24 @@ class AppGraph(private val context: Context) {
      */
     @Synchronized
     fun provisioned(): Provisioned? {
-        provisioned?.let { return it }
+        val current = setup.state.car?.vin
+        provisioned?.let { if (it.vin == current) return it else provisioned = null }
         secretsStore.fleet()?.let { setup.adoptImportedSecrets(it.vin, hasBleKey = secretsStore.importedBleKey() != null) }
         val vin = setup.state.car?.vin ?: return null
         return Provisioned(vin).also { provisioned = it }
+    }
+
+    /**
+     * Makes [vin] the active car and returns the snapshot already stored for it.
+     * Does not read or wake any car. Tile and complications are asked to redraw from that snapshot.
+     */
+    suspend fun activateCar(vin: String): Snapshot? {
+        if (setup.state.car?.vin == vin) return snapshots.peek(vin)
+        val shown = selectActiveCar(setup, vin, { snapshots.peek(it) }, InactiveFleet)
+        if (nearby.store.state.value != null) nearby.cancel()
+        resetProvisioning()
+        notifySurfaces(fromCache = true)
+        return shown
     }
 
     /** Leaves Fleet mode: deletes the Fleet credentials, tokens and region; Bluetooth keeps working. */
@@ -111,10 +136,15 @@ class AppGraph(private val context: Context) {
      * key pins, the armed nearby command with its association, and the last snapshot. The key stays listed in the car until removed there (Controlli → Blocchi).
      */
     suspend fun removeCar() {
+        val vins = setup.state.cars.mapNotNull { it.car.vin }
         secretsStore.forgetAll()
         tokenStore.clear()
         regionStore.clear()
         KeystoreEcdhKey.delete()
+        vins.forEach { vin ->
+            listOf("ble", "ble_keystore", "cloud").forEach { PrefsSessionCache(context, "${it}_$vin").clear() }
+            PrefsVehicleKeyPins(context, vin).clear()
+        }
         listOf("ble", "ble_keystore", "cloud").forEach { PrefsSessionCache(context, it).clear() }
         PrefsVehicleKeyPins(context).clear()
         nearby.forget()
@@ -125,21 +155,38 @@ class AppGraph(private val context: Context) {
         notifySurfaces()
     }
 
-    /** Asks Tile and complications to redraw from the latest snapshot. */
-    fun notifySurfaces() { surfaceUpdaters.forEach { it(context) } }
+    /** Asks Tile and complications to redraw. [fromCache] skips the Tile's Bluetooth read. */
+    fun notifySurfaces(fromCache: Boolean = false) {
+        if (fromCache) cacheOnlyUntilMs = System.currentTimeMillis() + CACHE_ONLY_MS
+        surfaceUpdaters.forEach { it(context) }
+    }
+
+    /** True for a short time after a car switch, so the Tile redraws the stored snapshot and does not connect. */
+    fun surfacesFromCache(): Boolean = System.currentTimeMillis() < cacheOnlyUntilMs
 
     /** Registered by the Tile and complication services. */
     val surfaceUpdaters = mutableListOf<(Context) -> Unit>()
 
     inner class Provisioned(val vin: String) {
-        private val pins = PrefsVehicleKeyPins(context)
+        private val pins = pinsFor(vin)
         /** Present only in Fleet mode with imported credentials; Bluetooth mode never reaches the Fleet API. */
-        val fleet: FleetPieces? = secretsStore.fleet()?.takeIf { setup.state.fleetEnabled }?.let { FleetPieces(it, pins) }
+        val fleet: FleetPieces? = secretsStore.fleet()?.takeIf { setup.state.fleetEnabled }?.let { FleetPieces(it, vin, pins) }
         // Bluetooth uses a BLE key, never the Cloud key: one imported from the Mac, else the watch's own.
+        // The same key can be paired with more than one car; the session and the car's address are per car.
         val bleLink = secretsStore.importedBleKey()
-            ?.let { AndroidBleLink(context, vin, it, PrefsSessionCache(context, "ble"), pins) }
-            ?: AndroidBleLink(context, vin, KeystoreEcdhKey(), PrefsSessionCache(context, "ble_keystore"), pins)
-        val router get() = CommandRouter(bleLink, fleet?.cloudLink)
+            ?.let { AndroidBleLink(context, vin, it, sessionsFor("ble", vin), pins) }
+            ?: AndroidBleLink(context, vin, KeystoreEcdhKey(), sessionsFor("ble_keystore", vin), pins)
+        val router get() = ActiveCarCommands(
+            setup,
+            bleFor = { requested ->
+                check(requested == vin) { "command aimed at a different car" }
+                bleLink
+            },
+            cloudFor = { requested ->
+                check(requested == vin) { "command aimed at a different car" }
+                fleet?.cloudLink
+            },
+        ).router() ?: error("no active car")
         val refresher get() = StatusRefresher(
             bleLink, fleet?.cloudLink, meter, snapshots, onCarConfig = ::applyFleetConfig,
             onCloudError = { Diag.w("Fleet read failed: ${it.message}") },
@@ -153,18 +200,40 @@ class AppGraph(private val context: Context) {
     }
 
     /** Fleet mode with the user's own Developer app; the regional server is found after login. */
-    inner class FleetPieces(val secrets: SecretsStore.Fleet, pins: PrefsVehicleKeyPins) {
+    inner class FleetPieces(val secrets: SecretsStore.Fleet, val vin: String, pins: PrefsVehicleKeyPins) {
         val oauth = OAuthClient(http, secrets.clientId, secrets.clientSecret, TeslaConfig.TOKEN_URL.toHttpUrl())
         val tokens = TokenProvider(tokenStore, oauth)
         val fleetApi = FleetApiClient(TeslaConfig.FLEET_REGIONAL_SERVERS.map { it.toHttpUrl() }, tokens, http, meter, regionStore)
         val cloudLink: CloudLink = object : CloudLink {
+            override val vin = this@FleetPieces.vin
             override val commands =
                 CommandExecutor(
-                    secrets.vin, secrets.cloudKey, FleetTransport(fleetApi, secrets.vin), PrefsSessionCache(context, "cloud"),
+                    vin, secrets.cloudKey, FleetTransport(fleetApi, vin), sessionsFor("cloud", vin),
                     pins = pins, trustedPins = true,
                 )
             override val api = fleetApi
-            override val vin = secrets.vin
         }
     }
+
+    private fun sessionsFor(transport: String, vin: String): PrefsSessionCache {
+        adoptScopedPrefs(context, VehicleScope.legacySessionPrefs(transport), VehicleScope.sessionPrefs(transport, vin))
+        return PrefsSessionCache(context, "${transport}_$vin")
+    }
+
+    private fun pinsFor(vin: String): PrefsVehicleKeyPins {
+        adoptScopedPrefs(context, VehicleScope.LEGACY_PINS, VehicleScope.pinsPrefs(vin))
+        return PrefsVehicleKeyPins(context, vin)
+    }
+
+    private companion object {
+        const val CACHE_ONLY_MS = 2_000L
+    }
+}
+
+/** Passed into a car switch so a mistake cannot reach Tesla. The switch does not call it. */
+private object InactiveFleet : VehicleApi {
+    override suspend fun vehicleState(vin: String): FleetResult<String> = FleetResult.Error(0, "car switch")
+    override suspend fun vehicleData(vin: String): FleetResult<Snapshot> = FleetResult.Error(0, "car switch")
+    override suspend fun wakeUp(vin: String): FleetResult<Unit> = FleetResult.Error(0, "car switch")
+    override suspend fun listVehicles(): FleetResult<List<FleetVehicle>> = FleetResult.Error(0, "car switch")
 }

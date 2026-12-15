@@ -81,7 +81,7 @@ The app needs to have seen the car once over Bluetooth to know its address. If i
 
 The feature needs a watch with Bluetooth LE, which every Wear OS watch has. If yours does not, **When nearby** is not shown.
 
-Until v0.10.1 the feature asked Wear OS to watch for the car as a "companion device". Wear OS refuses that to apps other than the system's own, so the watch always answered **First time: arm next to the car**. From v0.11.0 it uses a Bluetooth scan instead, and that message is gone.
+Until v0.11.0 the feature asked Wear OS to watch for the car as a "companion device". Wear OS refuses that to apps other than the system's own, so the watch always answered **First time: arm next to the car**. From v0.12.0 it uses a Bluetooth scan instead, and that message is gone.
 
 ## Troubleshooting
 

@@ -117,7 +117,7 @@ private class AndroidNearbyPlatform(
     private val scanner: BluetoothLeScanner?
         get() = context.getSystemService(BluetoothManager::class.java)?.adapter?.takeIf { it.isEnabled }?.bluetoothLeScanner
     private val notifications: NotificationManager get() = context.getSystemService(NotificationManager::class.java)
-    private val address: String? get() = AndroidBleLink.knownCarAddress(context)
+    private val address: String? get() = AndroidBleLink.knownCarAddress(context, graph.setup.state.car?.vin)
 
     override fun supported(): Boolean = context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)
 

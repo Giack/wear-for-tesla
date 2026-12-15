@@ -97,14 +97,15 @@ fun glyphDrawable(glyph: StatusGlyph): Int = when (glyph) {
     StatusGlyph.UNKNOWN -> R.drawable.ic_unknown
 }
 
-fun batteryContent(s: Snapshot?, nowMs: Long = System.currentTimeMillis()): BatteryContent {
+fun batteryContent(s: Snapshot?, nowMs: Long = System.currentTimeMillis(), carName: String? = null): BatteryContent {
+    val name = carName?.takeIf { it.isNotBlank() }
     val pct = s?.batteryPct ?: return BatteryContent(
         value = 0f,
         text = NO_DATA,
         rangeKm = null,
         charging = false,
         title = null,
-        longText = UiText.Raw(NO_DATA),
+        longText = name?.let { UiText.Raw(it) } ?: UiText.Raw(NO_DATA),
         updatedAtMs = null,
     )
     val charging = s.charging == true
@@ -116,7 +117,7 @@ fun batteryContent(s: Snapshot?, nowMs: Long = System.currentTimeMillis()): Batt
         rangeKm = rangeKm,
         charging = charging,
         title = if (charging) CHARGING_MARK else null,
-        longText = batteryLongText(percent, rangeKm, charging, s.chargeInfo(nowMs)),
+        longText = withCarName(name, batteryLongText(percent, rangeKm, charging, s.chargeInfo(nowMs))),
         updatedAtMs = s.updatedAtMs,
     )
 }
@@ -126,6 +127,9 @@ fun batteryContent(s: Snapshot?, nowMs: Long = System.currentTimeMillis()): Batt
  * percentage also shows the limit it is heading to ("78% → 80%"), and the label becomes the time
  * it should get there when the car gave one.
  */
+private fun withCarName(name: String?, text: UiText): UiText =
+    if (name == null) text else UiText.Joined(listOf(UiText.Raw(name), text), " · ")
+
 private fun batteryLongText(percent: String, rangeKm: Int?, charging: Boolean, charge: ChargeInfo?): UiText {
     val limit = charge?.limitPct?.takeIf { charging }
     val done = charge?.doneAtMs?.takeIf { charging }

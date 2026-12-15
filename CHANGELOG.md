@@ -4,7 +4,7 @@ Notes written by hand for changes that need more than a pull request title: what
 
 A section heading is exactly the tag (`## v0.8.0`), so the workflow can find it.
 
-## v0.11.0
+## v0.12.0
 
 ### Upgrading
 
@@ -14,6 +14,16 @@ A section heading is exactly the tag (`## v0.8.0`), so the workflow can find it.
 
 - **When nearby works away from the car.** Wear OS refuses "companion device" associations to apps other than its own, so arming away from the car always answered **First time: arm next to the car**, even after arming next to it. The watch now hands Android a Bluetooth scan filtered on the car's address for the ten minutes of the arm, and the app is woken when the car is seen. It also catches a car that was already in range when you armed.
 - The companion device permission is gone from the manifest.
+
+## v0.11.0
+
+### Upgrading
+
+- Nothing to do. Install the new APK over the old one. The car you already use stays paired and stays the active car, and you stay signed in. Pick another car under **Settings → Cars**.
+
+### Added
+
+- **More than one car.** After you sign in, the watch lists every car on the account and you choose the active one. Commands, the Tile and the complications follow that car. Each car keeps its own Bluetooth pairing. Switching shows the last stored reading and does not wake any car. See [More than one car](docs/multiple-cars.md).
 
 ## v0.10.1
 

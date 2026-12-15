@@ -12,6 +12,7 @@ Set up [Bluetooth mode](bluetooth-mode.md) first: Fleet mode adds to it, it does
 - The app finds your Fleet API region (North America, Europe, …) after you sign in.
 - The app wakes a sleeping car **only to run a command you confirmed**, never just to read its state. See [A sleeping car](#a-sleeping-car).
 - Your usage is counted against a [monthly budget](budget.md).
+- Every car on the account can be the one the watch drives. See [More than one car](multiple-cars.md). Switching cars does not wake any of them.
 
 ## A sleeping car
 
