@@ -45,27 +45,35 @@ class NearbyGuardTest {
                 "android.permission.BLUETOOTH_SCAN",
                 "android.permission.ACCESS_FINE_LOCATION",
                 "android.permission.BLUETOOTH_CONNECT",
-                "android.permission.REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE",
                 "android.permission.POST_NOTIFICATIONS",
             ),
             permissions,
         )
         // Beacon adverts are dropped with neverForLocation, and Teslas advertise that way.
         assertTrue("neverForLocation", !Regex("""usesPermissionFlags""").containsMatchIn(manifest))
-        assertTrue(manifest.contains("""android:name="android.software.companion_device_setup" android:required="false""""))
-        // The association is a normal, system-watched one: no self-managed request, so no permission for it.
-        assertTrue(!manifest.contains("REQUEST_COMPANION_SELF_MANAGED"))
+        // Wear OS refuses companion associations to third-party apps: nothing may depend on them.
+        assertTrue(!manifest.contains("companion", ignoreCase = true))
     }
 
-    @Test fun thePresenceServiceIsBoundOnlyByTheSystemAndTheReceiverIsPrivate() {
+    @Test fun bothNearbyReceiversArePrivate() {
         val manifest = module.resolve("src/main/AndroidManifest.xml").readText()
-        val service = Regex("""<service\s+android:name="\.nearby\.CarPresenceService"[\s\S]*?</service>""").find(manifest)?.value
-        assertTrue("CarPresenceService missing", service != null)
-        assertTrue(service!!.contains("""android:permission="android.permission.BIND_COMPANION_DEVICE_SERVICE""""))
-        assertTrue(service.contains("android.companion.CompanionDeviceService"))
-        val receiver = Regex("""<receiver\s+android:name="\.nearby\.NearbyCancelReceiver"[^>]*>""").find(manifest)?.value
-        assertTrue("NearbyCancelReceiver missing", receiver != null)
-        assertTrue(receiver!!.contains("""android:exported="false""""))
+        for (name in listOf("NearbyCancelReceiver", "NearbyScanReceiver")) {
+            val receiver = Regex("""<receiver\s+android:name="\.nearby\.$name"[^>]*>""").find(manifest)?.value
+            assertTrue("$name missing", receiver != null)
+            assertTrue("$name must not be exported", receiver!!.contains("""android:exported="false""""))
+        }
+    }
+
+    @Test fun theSystemScanLooksOnlyForTheKnownCarAndReportsToTheReceiver() {
+        val arming = nearbyDir.resolve("NearbyArming.kt").readText()
+        val start = arming.substringAfter("override fun startWatching()").substringBefore("\n    }")
+        // A filter is what lets the scan run with the screen off; the address keeps it to this car.
+        assertTrue("the scan must filter on the car's address", "setDeviceAddress(" in start)
+        assertTrue("the scan must report through a PendingIntent", "startScan(" in start && "scanIntent(" in start)
+        val intent = arming.substringAfter("private fun scanIntent()").substringBefore("\n    }")
+        // Mutable, so the system can add the results; explicit, so nothing else can receive them.
+        assertTrue("NearbyScanReceiver::class.java" in intent && "FLAG_MUTABLE" in intent)
+        assertTrue(!arming.contains("CompanionDeviceManager"))
     }
 
     @Test fun removingTheCarForgetsTheNearbyCommandBeforeTheAddress() {
@@ -76,13 +84,11 @@ class NearbyGuardTest {
         assertTrue("nearby.forget() must run before forgetKnownCar", forget < removeCar.indexOf("forgetKnownCar"))
         val arming = nearbyDir.resolve("NearbyArming.kt").readText()
         val body = arming.substringAfter("    fun forget()").substringBefore("\n    }")
-        assertTrue("NearbyArming.forget must use NearbyController.forget", ".forget()" in body)
-        val forgetCar = arming.substringAfter("override fun forgetCar()").substringBefore("\n    }")
-        assertTrue("forgetCar must disassociate every association", "disassociate(" in forgetCar && "myAssociations" in forgetCar)
+        assertTrue("NearbyArming.forget must disarm and stop the scan", ".cancel()" in body)
     }
 
-    @Test fun cdmErrorsAreLoggedWithoutTheirMessage() {
-        // Companion device errors can quote the car's Bluetooth address: log the class name only.
+    @Test fun scanErrorsAreLoggedWithoutTheirMessage() {
+        // Bluetooth errors can quote the car's address: log the class name only.
         val arming = nearbyDir.resolve("NearbyArming.kt").readText()
         val raw = Regex("""Diag\.w\([^\n]*,\s*(it|e)\)""").findAll(arming).map { it.value }.toList()
         assertEquals(emptyList<String>(), raw)

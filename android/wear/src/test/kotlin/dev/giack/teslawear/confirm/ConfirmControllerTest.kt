@@ -204,7 +204,6 @@ class ConfirmControllerTest {
     @Test fun armingProblemsAreExplained() = runTest {
         mapOf(
             ArmResult.NoCar to R.string.nearby_no_car,
-            ArmResult.FirstTimeNearCar to R.string.nearby_first_near_car,
             ArmResult.Unavailable to R.string.nearby_unavailable,
             ArmResult.NeedsPermission to R.string.nearby_needs_permission,
             ArmResult.Refused to R.string.nearby_failed_arm,

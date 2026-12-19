@@ -4,11 +4,9 @@ import android.Manifest
 import android.app.Application
 import android.content.Context
 import android.content.Intent
-import android.content.IntentSender
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.ui.unit.Dp
@@ -106,19 +104,11 @@ class ConfirmActivity : ComponentActivity() {
     private val notificationLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         notificationReply?.complete(it)
     }
-    private var associationReply: CompletableDeferred<Boolean>? = null
-    private val associationLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
-        associationReply?.complete(it.resultCode == RESULT_OK)
-    }
 
-    /** The two system dialogs the arming may need, shown from this screen. */
+    /** The system dialog the arming may need, shown from this screen. */
     private val host = object : NearbyHost {
         override suspend fun requestNotifications(): Boolean = withContext(Dispatchers.Main) {
             CompletableDeferred<Boolean>().also { notificationReply = it; notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
-        }.await()
-
-        override suspend fun confirmAssociation(sender: IntentSender): Boolean = withContext(Dispatchers.Main) {
-            CompletableDeferred<Boolean>().also { associationReply = it; associationLauncher.launch(IntentSenderRequest.Builder(sender).build()) }
         }.await()
     }
 

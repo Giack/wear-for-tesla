@@ -8,9 +8,6 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
-    <!-- Nearby command: the system watches for the car's address while one command is armed. -->
-    <uses-feature android:name="android.software.companion_device_setup" android:required="false" />
-    <uses-permission android:name="android.permission.REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
@@ -196,19 +193,11 @@
             <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="0" />
         </service>
 
-        <!-- Bound by the system when the armed car is in range. Also started for the length of the send. -->
-        <service
-            android:name=".nearby.CarPresenceService"
-            android:exported="true"
-            android:label="@string/nearby_channel"
-            android:permission="android.permission.BIND_COMPANION_DEVICE_SERVICE">
-            <intent-filter>
-                <action android:name="android.companion.CompanionDeviceService" />
-            </intent-filter>
-            <property
-                android:name="android.companion.PROPERTY_PRIMARY_COMPANION_DEVICE_SERVICE"
-                android:value="true" />
-        </service>
+        <!-- Woken by the system's Bluetooth scan when the armed car is in range. Only the app's own
+             explicit PendingIntent reaches it. -->
+        <receiver
+            android:name=".nearby.NearbyScanReceiver"
+            android:exported="false" />
         <receiver
             android:name=".nearby.NearbyCancelReceiver"
             android:exported="false" />

@@ -246,12 +246,12 @@ class NearbyDispatch(
     }
 }
 
-/** How the one-time consent to watch for the car went. */
-enum class Association { ASSOCIATED, REFUSED, NOT_FOUND }
-
-/** The watch side of the nearby command: consent, presence watching, notifications, expiry job. */
+/**
+ * The watch side of the nearby command: presence watching, notifications, expiry job. Nothing here may rely
+ * on a companion device association: Wear OS refuses those to third-party apps.
+ */
 interface NearbyPlatform {
-    /** The watch can have the system watch for a device (companion device setup). */
+    /** The watch can have the system look for the car (Bluetooth LE scan handed to the system). */
     fun supported(): Boolean
     /** A car address was saved by an earlier Bluetooth contact; nothing is scanned to find one. */
     fun knownCar(): Boolean
@@ -259,8 +259,7 @@ interface NearbyPlatform {
     suspend fun notificationsAllowed(): Boolean
     /** One check at arming time: here, away, or not checked. Not a scan loop. */
     suspend fun probe(): RangeReading
-    /** Makes sure the system may watch for the known car, asking the user once. */
-    suspend fun ensureAssociated(): Association
+    /** Has the system look for the known car until [stopWatching]; false if it could not start. */
     fun startWatching(): Boolean
     fun stopWatching()
     fun showArmed(armed: Armed)
@@ -273,10 +272,6 @@ interface NearbyPlatform {
     /** One later check, when [delayMs] has passed. Replaces any check already scheduled. */
     fun scheduleRecheck(delayMs: Long)
     fun cancelRecheck()
-    /** The association that appeared is the one for the car the app knows now (not an older one). */
-    fun isCurrentCar(associationId: Int): Boolean
-    /** Drops the system's consent to watch for any car. */
-    fun forgetCar()
 }
 
 sealed interface ArmResult {
@@ -291,12 +286,7 @@ sealed interface ArmResult {
     data object Unavailable : ArmResult
     /** No car address saved yet. */
     data object NoCar : ArmResult
-    /**
-     * No consent to watch for the car yet, and the system could not find it to ask: its chooser scans
-     * for the car, so the first arm has to happen next to it.
-     */
-    data object FirstTimeNearCar : ArmResult
-    /** Notifications or the association were refused. */
+    /** Notifications were refused. */
     data object NeedsPermission : ArmResult
 }
 
@@ -321,7 +311,7 @@ class NearbyController(
         }
     }
 
-    /** The car is here. Send before the consent dialog: the car may leave while that dialog is open. */
+    /** The car is here: send now, nothing to watch for. */
     private suspend fun fireNow(code: String, nowMs: Long): ArmResult {
         platform.stopWatching()
         platform.cancelExpiry()
@@ -329,16 +319,10 @@ class NearbyController(
         arm.arm(code, nowMs)
         val outcome = dispatch.onDetected(arm, nowMs)
         if (outcome != DispatchOutcome.Idle) platform.showResult(outcome)
-        platform.ensureAssociated()
         return ArmResult.Fired(outcome)
     }
 
     private suspend fun armForLater(code: String, nowMs: Long, recheckInMs: Long?, unchecked: Boolean): ArmResult {
-        when (platform.ensureAssociated()) {
-            Association.REFUSED -> return ArmResult.NeedsPermission
-            Association.NOT_FOUND -> return ArmResult.FirstTimeNearCar
-            Association.ASSOCIATED -> Unit
-        }
         if (!arm.arm(code, nowMs)) return ArmResult.Refused
         val armedNow = arm.armed ?: return ArmResult.Refused
         if (!platform.startWatching()) {
@@ -354,12 +338,10 @@ class NearbyController(
     }
 
     /**
-     * The system saw the device of [associationId]. Watching stops after the send, so the process stays
-     * up while it runs. Any association other than the current car's is ignored. A second report finds
-     * nothing left to send.
+     * The system's scan saw the car. A scan reports the car many times: the first report sends, the
+     * others find nothing left to send. Watching stops once the arm is settled.
      */
-    suspend fun onCarAppeared(associationId: Int, nowMs: Long) {
-        if (!platform.isCurrentCar(associationId)) return
+    suspend fun onCarSeen(nowMs: Long) {
         val outcome = dispatch.onDetected(arm, nowMs)
         if (outcome != DispatchOutcome.Idle) platform.showResult(outcome)
         platform.stopWatching()
@@ -367,16 +349,6 @@ class NearbyController(
             platform.cancelExpiry()
             platform.cancelRecheck()
         }
-    }
-
-    /**
-     * The car left range. Leaving does not send. The arm stays until the car comes back, the window
-     * ends, or the user cancels. A leave after the deadline drops the arm the same way the expiry job does.
-     */
-    fun onCarLeft(associationId: Int, nowMs: Long) {
-        if (!platform.isCurrentCar(associationId)) return
-        val current = arm.armed ?: return
-        if (nowMs > current.deadlineMs) onExpiryDue(nowMs)
     }
 
     /**
@@ -450,11 +422,5 @@ class NearbyController(
         platform.cancelExpiry()
         platform.cancelRecheck()
         platform.clearArmed()
-    }
-
-    /** Car removed: disarm, stop watching, then drop the consent. */
-    fun forget() {
-        cancel()
-        platform.forgetCar()
     }
 }

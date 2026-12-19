@@ -5,17 +5,14 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothManager
+import android.bluetooth.le.BluetoothLeScanner
 import android.bluetooth.le.ScanFilter
-import android.companion.AssociationInfo
-import android.companion.AssociationRequest
-import android.companion.BluetoothLeDeviceFilter
-import android.companion.CompanionDeviceManager
-import android.companion.ObservingDevicePresenceRequest
+import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.content.Intent
-import android.content.IntentSender
 import android.content.pm.PackageManager
-import android.os.Build
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -26,7 +23,6 @@ import dev.giack.teslawear.R
 import dev.giack.teslawear.ble.AndroidBleLink
 import dev.giack.teslawear.core.ArmResult
 import dev.giack.teslawear.core.Armed
-import dev.giack.teslawear.core.Association
 import dev.giack.teslawear.core.BleRange
 import dev.giack.teslawear.core.DispatchOutcome
 import dev.giack.teslawear.core.NearbyArm
@@ -42,31 +38,26 @@ import dev.giack.teslawear.graph
 import dev.giack.teslawear.protocol.VehicleCommand
 import dev.giack.teslawear.ui.MainActivity
 import dev.giack.teslawear.ui.commandText
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.TimeUnit
 
 /** Gap between certain failures. Not applied before the first try. */
 private const val RETRY_PAUSE_MS = 1_000L
 
-/** What only a screen can do while arming: the two system dialogs. */
+/** What only a screen can do while arming: the notification permission dialog. */
 interface NearbyHost {
     /** Shows the notification permission dialog; true if granted. */
     suspend fun requestNotifications(): Boolean
-    /** Shows the system's consent to watch for the car; true if the user allowed it. */
-    suspend fun confirmAssociation(sender: IntentSender): Boolean
 }
 
 /**
- * The watch side of the nearby command. The system watches for the car's remembered Bluetooth address
- * (companion device presence). While it waits, the app does not scan and does not keep the radio on:
- * one check when arming, and at most one follow-up when that check could not run.
+ * The watch side of the nearby command. While a command is armed, the system scans for the car's
+ * remembered Bluetooth address and wakes [NearbyScanReceiver] when it sees it: the filter runs in the
+ * Bluetooth controller, and the app itself keeps no scan or process alive. Not companion device presence:
+ * Wear OS refuses companion associations to third-party apps ("3p apps are not allowed to create
+ * associations on watch"). The scan stops when the arm is settled, cancelled or expired.
  */
 class NearbyArming(private val context: Context, private val graph: AppGraph) {
     val store = NearbyCommandStore(context)
@@ -74,14 +65,14 @@ class NearbyArming(private val context: Context, private val graph: AppGraph) {
     private val radio = BleNearbyRadio(graph)
     private val presence = Mutex()
 
-    /** The system can watch for a companion device on this watch. */
-    fun supported(): Boolean = context.packageManager.hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP)
+    /** The watch has Bluetooth LE, so the system can scan for the car. */
+    fun supported(): Boolean = context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)
 
-    private fun controller(host: NearbyHost?, scope: CoroutineScope = graph.appScope) =
+    private fun controller(host: NearbyHost?) =
         NearbyController(
             arm,
             NearbyDispatch(radio::send, clock = System::currentTimeMillis, pause = { delay(RETRY_PAUSE_MS) }),
-            AndroidNearbyPlatform(context, graph, host, scope),
+            AndroidNearbyPlatform(context, graph, host),
         )
 
     /** After the hold: arms [cmd], or sends it at once if the car is already in range. */
@@ -92,15 +83,11 @@ class NearbyArming(private val context: Context, private val graph: AppGraph) {
     }
 
     /**
-     * The system saw the device of [associationId]. Serialized: a second report waits and then finds
-     * nothing armed. An arm in progress holds the lock across its dialogs; a report waiting behind it is
-     * still checked against the deadline when it runs.
+     * The system's scan saw the car. Serialized: the scan reports it many times, and every report after
+     * the first waits and then finds nothing armed. An arm in progress holds the lock across its dialog;
+     * a report waiting behind it is still checked against the deadline when it runs.
      */
-    suspend fun onCarAppeared(associationId: Int) =
-        presence.withLock { controller(null).onCarAppeared(associationId, System.currentTimeMillis()) }
-
-    /** The car left Bluetooth range. Does not send. */
-    fun onCarLeft(associationId: Int) = controller(null).onCarLeft(associationId, System.currentTimeMillis())
+    suspend fun onCarSeen() = presence.withLock { controller(null).onCarSeen(System.currentTimeMillis()) }
 
     /** The one follow-up check, after a probe that could not run at arming. */
     suspend fun onRecheck() = presence.withLock { controller(null).onRecheck(System.currentTimeMillis()) }
@@ -115,9 +102,9 @@ class NearbyArming(private val context: Context, private val graph: AppGraph) {
         Diag.i("Nearby cancelled")
     }
 
-    /** Car removed: disarm, stop watching and drop the system's consent to watch for it. */
+    /** Car removed: disarm and stop the system's scan for it. */
     fun forget() {
-        controller(null).forget()
+        controller(null).cancel()
         Diag.i("Nearby forgotten")
     }
 }
@@ -126,14 +113,13 @@ private class AndroidNearbyPlatform(
     private val context: Context,
     private val graph: AppGraph,
     private val host: NearbyHost?,
-    private val scope: CoroutineScope,
 ) : NearbyPlatform {
-    private val cdm: CompanionDeviceManager? get() = context.getSystemService(CompanionDeviceManager::class.java)
+    private val scanner: BluetoothLeScanner?
+        get() = context.getSystemService(BluetoothManager::class.java)?.adapter?.takeIf { it.isEnabled }?.bluetoothLeScanner
     private val notifications: NotificationManager get() = context.getSystemService(NotificationManager::class.java)
     private val address: String? get() = AndroidBleLink.knownCarAddress(context, graph.setup.state.car?.vin)
 
-    override fun supported(): Boolean =
-        context.packageManager.hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP) && cdm != null
+    override fun supported(): Boolean = context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)
 
     override fun knownCar(): Boolean = address != null
 
@@ -149,77 +135,40 @@ private class AndroidNearbyPlatform(
         runCatching { graph.provisioned()?.bleLink?.presence(PROBE_MS) ?: RangeReading(BleRange.UNCHECKED, null) }
             .getOrDefault(RangeReading(BleRange.UNCHECKED, null))
 
-    private fun association(): AssociationInfo? {
-        val mac = address ?: return null
-        return runCatching { cdm?.myAssociations?.firstOrNull { it.deviceMacAddress?.toString().equals(mac, ignoreCase = true) } }.getOrNull()
-    }
+    private fun canScan(): Boolean =
+        context.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED
 
-    override suspend fun ensureAssociated(): Association {
-        if (association() != null) return Association.ASSOCIATED
-        val mac = address ?: return Association.NOT_FOUND
-        val cdm = cdm ?: return Association.NOT_FOUND
-        val host = host ?: return Association.REFUSED
-        // A system-scanned association on the car's address: presence is then watched by the system.
-        val request = AssociationRequest.Builder()
-            .addDeviceFilter(BluetoothLeDeviceFilter.Builder().setScanFilter(ScanFilter.Builder().setDeviceAddress(mac).build()).build())
-            .setSingleDevice(true)
-            .build()
-        val done = CompletableDeferred<Association>()
-        cdm.associate(request, context.mainExecutor, object : CompanionDeviceManager.Callback() {
-            override fun onAssociationPending(intentSender: IntentSender) {
-                scope.launch { if (!host.confirmAssociation(intentSender)) done.complete(Association.REFUSED) }
-            }
+    /** Explicit, so only the app's receiver gets the results; mutable, so the system can attach them. */
+    private fun scanIntent(): PendingIntent = PendingIntent.getBroadcast(
+        context, SCAN_REQUEST, Intent(context, NearbyScanReceiver::class.java),
+        PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
 
-            override fun onAssociationCreated(associationInfo: AssociationInfo) { done.complete(Association.ASSOCIATED) }
-
-            // API 36 says why; before that, a failure is treated as "the car was not found".
-            override fun onFailure(errorCode: Int, error: CharSequence?) {
-                done.complete(
-                    when (errorCode) {
-                        CompanionDeviceManager.RESULT_USER_REJECTED, CompanionDeviceManager.RESULT_CANCELED -> Association.REFUSED
-                        else -> Association.NOT_FOUND
-                    },
-                )
-            }
-
-            override fun onFailure(error: CharSequence?) { done.complete(Association.NOT_FOUND) }
-        })
-        return withTimeoutOrNull(ASSOCIATE_TIMEOUT_MS) { done.await() } ?: Association.NOT_FOUND
-    }
-
+    /**
+     * The system scans for the car's address and wakes the receiver when it sees it. The filter is what
+     * lets the scan go on with the screen off. Balanced mode: a car walked up to is seen in a few seconds.
+     * Errors can quote the car's address, so only their class is logged.
+     */
+    @SuppressLint("MissingPermission")
     override fun startWatching(): Boolean {
-        val cdm = cdm ?: return false
-        val info = association() ?: return false
-        return runCatching {
-            if (Build.VERSION.SDK_INT >= 36) {
-                cdm.startObservingDevicePresence(ObservingDevicePresenceRequest.Builder().setAssociationId(info.id).build())
-            } else {
-                @Suppress("DEPRECATION")
-                cdm.startObservingDevicePresence(info.deviceMacAddress.toString())
-            }
-        }.onFailure { Diag.w("Nearby watch failed: ${it.javaClass.simpleName}") }.isSuccess
+        val mac = address ?: return false
+        if (!canScan()) return false
+        val scanner = scanner ?: return false
+        val filter = ScanFilter.Builder().setDeviceAddress(mac).build()
+        val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build()
+        val code = runCatching { scanner.startScan(listOf(filter), settings, scanIntent()) }
+            .onFailure { Diag.w("Nearby scan failed: ${it.javaClass.simpleName}") }
+            .getOrNull() ?: return false
+        if (code != 0) Diag.w("Nearby scan refused: $code")
+        return code == 0
     }
 
+    @SuppressLint("MissingPermission")
     override fun stopWatching() {
-        val cdm = cdm ?: return
-        val info = association() ?: return
-        runCatching {
-            if (Build.VERSION.SDK_INT >= 36) {
-                cdm.stopObservingDevicePresence(ObservingDevicePresenceRequest.Builder().setAssociationId(info.id).build())
-            } else {
-                @Suppress("DEPRECATION")
-                cdm.stopObservingDevicePresence(info.deviceMacAddress.toString())
-            }
-        }.onFailure { Diag.w("Nearby stop watching failed: ${it.javaClass.simpleName}") }
-    }
-
-    override fun isCurrentCar(associationId: Int): Boolean = association()?.id == associationId
-
-    // Errors here can quote the car's address, so only their class is logged.
-    override fun forgetCar() {
-        val cdm = cdm ?: return
-        runCatching { cdm.myAssociations.forEach { cdm.disassociate(it.id) } }
-            .onFailure { Diag.w("Nearby disassociate failed: ${it.javaClass.simpleName}") }
+        if (!canScan()) return
+        val scanner = scanner ?: return
+        runCatching { scanner.stopScan(scanIntent()) }
+            .onFailure { Diag.w("Nearby scan stop failed: ${it.javaClass.simpleName}") }
     }
 
     private fun label(code: String): String =
@@ -323,11 +272,11 @@ private class AndroidNearbyPlatform(
         const val CHANNEL_RESULT = "nearby_command"
         const val CHANNEL_ARMED = "nearby_armed"
         const val NOTIFICATION_ID = 7301
+        const val SCAN_REQUEST = 1
         const val EXPIRY_WORK = "nearby-expiry"
         const val RECHECK_WORK = "nearby-recheck"
         /** One check at arming. Long enough to wait out a short scan-budget pause and still look. */
         const val PROBE_MS = NearbyArm.APPEAR_LATENCY_MS
-        const val ASSOCIATE_TIMEOUT_MS = 90_000L
         /** The job runs after the deadline, never on it, so it always finds the arm due. */
         const val EXPIRY_SLACK_MS = 5_000L
         const val RESULT_SHOWN_MS = 5 * 60_000L

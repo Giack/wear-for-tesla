@@ -283,7 +283,6 @@
     <string name="nearby_channel">Comando cercano</string>
     <string name="nearby_notification">%1$s cuando el coche esté cerca.</string>
     <string name="nearby_needs_permission">Permite notificaciones y acceso al coche, y reinténtalo</string>
-    <string name="nearby_first_near_car">La primera vez, arma junto al coche</string>
     <string name="nearby_now">Ahora</string>
     <string name="nearby_arm_description">%1$s cuando estés cerca</string>
     <string name="nearby_cancel_description">Cancela el comando armado</string>
