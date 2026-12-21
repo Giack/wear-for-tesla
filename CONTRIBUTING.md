@@ -49,7 +49,7 @@ Project layout:
 | `android/protocol` | Tesla's vehicle-command protocol: sessions, signing, framing (pure Kotlin) |
 | `android/core` | Routing, refresh policy, Fleet API client, setup state, usage budget (pure Kotlin) |
 | `android/wear` | The Wear OS app: UI, Bluetooth, Tile, complications, storage |
-| `docs/` | The [mini-site](https://giack.github.io/wear-for-tesla/) (MkDocs Material) |
+| `docs/` | The [mini-site](https://giack.github.io/wear-for-tesla/) (MkDocs Material). The homepage template lives in `overrides/` |
 | `design/` | Decision records and design notes (not published) |
 
 ## Making a change

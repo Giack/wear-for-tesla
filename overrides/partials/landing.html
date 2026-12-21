@@ -1,0 +1,78 @@
+<div class="product">
+  <header class="top">
+    <a class="brand" href="{{ nav.homepage.url | url }}">Wear for Tesla</a>
+    <nav class="top-nav" aria-label="Site">
+      <details class="guides">
+        <summary>Guides</summary>
+        <div class="guides-panel">
+          {% for item in nav.items %}
+            {% if nav.homepage and item.url != nav.homepage.url %}
+              <a href="{{ item.url | url }}">{{ item.title }}</a>
+            {% endif %}
+          {% endfor %}
+        </div>
+      </details>
+      <a class="nav-link" href="{{ config.repo_url }}">GitHub</a>
+      <a class="btn btn-small" href="https://github.com/Giack/wear-for-tesla/releases/latest">Download APK</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">Wear OS 4 and later · Apache-2.0</p>
+      <h1>Your Tesla,<br>from your wrist.</h1>
+      <p class="lead">State and commands from a watch, over Bluetooth when the car is near. The demo uses a simulated car. Nothing on this page is sent anywhere.</p>
+      <div class="cta">
+        <a class="btn" href="https://github.com/Giack/wear-for-tesla/releases/latest">Download APK</a>
+        <a class="btn btn-ghost" href="{{ config.repo_url }}">GitHub</a>
+      </div>
+      <p class="sub-links">
+        <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Giack/wear-for-tesla">Add to Obtainium</a>
+        <a href="{{ 'install/' | url }}">Install guide</a>
+      </p>
+    </div>
+
+    <div class="hero-stage">
+      <div
+        id="watch-root"
+        data-car-y="{{ 'assets/cars/model-y.png' | url }}"
+        data-car-3="{{ 'assets/cars/model-3.png' | url }}"
+      >
+        <p class="watch-fallback">The watch demo needs JavaScript. The guides below work without it.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="facts" aria-label="Highlights">
+    <article>
+      <h2>Bluetooth first</h2>
+      <p>The watch talks to the car directly. No Tesla account, and no server run by this project.</p>
+    </article>
+    <article>
+      <h2>Hold to confirm</h2>
+      <p>Every command waits until the ring fills, so a bump of the wrist does not open the frunk.</p>
+    </article>
+    <article>
+      <h2>When nearby</h2>
+      <p>Arm the frunk, the trunk or lock. It sends once, over Bluetooth, the next time the car is in range.</p>
+    </article>
+  </section>
+
+  <p class="bridge">Remote control is optional. <a href="{{ 'fleet-mode/' | url }}">Fleet mode</a> uses a Developer app you register yourself. Near the car, Bluetooth is still used first.</p>
+
+  <section class="guide-index" aria-labelledby="guides-heading">
+    <h2 id="guides-heading">Guides</h2>
+    <ul>
+      {% for item in nav.items %}
+        {% if nav.homepage and item.url != nav.homepage.url %}
+          <li><a href="{{ item.url | url }}">{{ item.title }}</a></li>
+        {% endif %}
+      {% endfor %}
+    </ul>
+  </section>
+
+  <footer class="colophon">
+    <p>Not affiliated with Tesla, Inc. or Google LLC. Tesla, Model 3 and Model Y are trademarks of Tesla, Inc. Wear OS is a trademark of Google LLC. The cars in the demo are the project's own renders. <a href="{{ 'disclaimer/' | url }}">Full disclaimer</a>.</p>
+    <p><a href="{{ 'privacy/' | url }}">Privacy</a> · <a href="https://github.com/Giack/wear-for-tesla/blob/main/LICENSE">Apache License 2.0</a></p>
+  </footer>
+</div>

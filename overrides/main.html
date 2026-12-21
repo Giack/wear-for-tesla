@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block extrahead %}
+  {{ super() }}
+  {% if page and page.file and page.file.src_path == "index.md" %}
+    <meta name="theme-color" content="#070708">
+    <meta name="color-scheme" content="dark">
+  {% endif %}
+{% endblock %}
+
+{% block styles %}
+  {{ super() }}
+  {% if page and page.file and page.file.src_path == "index.md" %}
+    <link rel="stylesheet" href="{{ 'stylesheets/home.css' | url }}">
+  {% endif %}
+{% endblock %}
+
+{% block site_nav %}
+  {% if not page or not page.file or page.file.src_path != "index.md" %}
+    {{ super() }}
+  {% endif %}
+{% endblock %}
+
+{% block container %}
+  {% if page and page.file and page.file.src_path == "index.md" %}
+    {% include "partials/landing.html" %}
+  {% else %}
+    {{ super() }}
+  {% endif %}
+{% endblock %}
+
+{% block footer %}
+  {% if not page or not page.file or page.file.src_path != "index.md" %}
+    {{ super() }}
+  {% endif %}
+{% endblock %}
+
+{% block scripts %}
+  {{ super() }}
+  {% if page and page.file and page.file.src_path == "index.md" %}
+    <script src="{{ 'javascripts/watch.js' | url }}"></script>
+  {% endif %}
+{% endblock %}
