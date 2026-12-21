@@ -20,6 +20,7 @@ class FakeBle(
 ) : BleLink {
     val runner = FakeRunner()
     var probes = 0
+    var knownReads = 0
     var bleWakes = 0
     override suspend fun isReachable(timeoutMs: Long): Boolean { probes++; return reachable }
     override suspend fun wakeIfNear(): Boolean {
@@ -30,7 +31,7 @@ class FakeBle(
     }
     override val commands: CommandRunner get() = runner
     override suspend fun readStatus(): Snapshot? = status
-    override suspend fun readKnownCarStatus(): Snapshot? = known
+    override suspend fun readKnownCarStatus(): Snapshot? { knownReads++; return known }
 }
 
 class FakeApi : VehicleApi {

@@ -4,6 +4,12 @@ Notes written by hand for changes that need more than a pull request title: what
 
 A section heading is exactly the tag (`## v0.8.0`), so the workflow can find it.
 
+## v0.15.2
+
+### Changed
+
+- **Lower background Bluetooth battery use and faster concurrent syncs.** Background and Tile checks now skip Bluetooth when the car was already checked recently (including asleep answers), cap out-of-range direct Bluetooth connect attempts to 4 seconds instead of 8, stop redraw notifications from triggering a second Tile connection, and coalesce concurrent Bluetooth status reads into one session.
+
 ## v0.15.1
 
 ### Changed
