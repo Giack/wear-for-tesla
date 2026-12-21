@@ -11,6 +11,10 @@ strict: true
 
 theme:
   name: material
+  custom_dir: overrides
+  # The homepage is a custom template. Guides stay on Material.
+  # false: do not load fonts from fonts.googleapis.com. extra.css sets the stacks.
+  font: false
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
