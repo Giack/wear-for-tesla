@@ -182,6 +182,11 @@ private class AndroidNearbyPlatform(
         notifications.createNotificationChannel(
             NotificationChannel(CHANNEL_RESULT, context.getString(R.string.nearby_channel), NotificationManager.IMPORTANCE_DEFAULT),
         )
+        // Higher than the other results: an unlock is easy to miss, and this channel is what pops it up.
+        // No new permission: the watch's own notification UI is the buzz and the card.
+        notifications.createNotificationChannel(
+            NotificationChannel(CHANNEL_UNLOCK, context.getString(R.string.nearby_channel_unlock), NotificationManager.IMPORTANCE_HIGH),
+        )
     }
 
     private fun openAppIntent(): PendingIntent = PendingIntent.getActivity(
@@ -201,7 +206,11 @@ private class AndroidNearbyPlatform(
         channels()
         val label = label(armed.code)
         val remaining = (armed.deadlineMs - System.currentTimeMillis()).coerceAtLeast(0)
-        val body = if (unchecked) context.getString(R.string.nearby_unchecked_hint) else context.getString(R.string.nearby_notification, label)
+        val body = when {
+            unchecked -> context.getString(R.string.nearby_unchecked_hint)
+            NearbyCommands.command(armed.code) == VehicleCommand.Unlock -> context.getString(R.string.nearby_unlock_warning)
+            else -> context.getString(R.string.nearby_notification, label)
+        }
         val notification = Notification.Builder(context, CHANNEL_ARMED)
             .setSmallIcon(R.drawable.ic_car)
             .setContentTitle(context.getString(R.string.nearby_armed, label))
@@ -225,13 +234,17 @@ private class AndroidNearbyPlatform(
                 ?.let { context.getString(R.string.nearby_expired_command, commandText(it).resolve(context.resources)) }
                 .orEmpty().ifEmpty { context.getString(R.string.nearby_expired) } to null
             is DispatchOutcome.Sent -> when (outcome.result) {
-                SendResult.SENT -> context.getString(R.string.nearby_fired, label(outcome.code)) to null
+                SendResult.SENT -> context.getString(R.string.nearby_fired, label(outcome.code)) to
+                    if (NearbyCommands.command(outcome.code) == VehicleCommand.Unlock) context.getString(R.string.nearby_unlock_fired) else null
                 SendResult.NOT_SENT -> context.getString(R.string.nearby_failed, label(outcome.code)) to null
                 SendResult.UNCERTAIN -> label(outcome.code) to context.getString(R.string.outcome_unknown)
             }
         }
         channels()
-        val notification = Notification.Builder(context, CHANNEL_RESULT)
+        val unlockSent = outcome is DispatchOutcome.Sent &&
+            outcome.result == SendResult.SENT &&
+            NearbyCommands.command(outcome.code) == VehicleCommand.Unlock
+        val notification = Notification.Builder(context, if (unlockSent) CHANNEL_UNLOCK else CHANNEL_RESULT)
             .setSmallIcon(R.drawable.ic_car)
             .setContentTitle(title)
             .apply { body?.let(::setContentText) }
@@ -271,6 +284,7 @@ private class AndroidNearbyPlatform(
     private companion object {
         const val CHANNEL_RESULT = "nearby_command"
         const val CHANNEL_ARMED = "nearby_armed"
+        const val CHANNEL_UNLOCK = "nearby_unlock"
         const val NOTIFICATION_ID = 7301
         const val SCAN_REQUEST = 1
         const val EXPIRY_WORK = "nearby-expiry"

@@ -145,7 +145,7 @@ class NearbyControllerTest {
 
     @Test fun unsafeCommandsAreRefusedBeforeAnyPlatformCall() = runTest {
         val p = FakePlatform()
-        listOf("unlock", "climate", "horn", "door", "wake").forEach {
+        listOf("climate", "horn", "door", "wake", "limit:80").forEach {
             assertEquals(ArmResult.Refused, controller(p).arm(it, t0))
         }
         assertEquals(emptyList<String>(), p.calls)

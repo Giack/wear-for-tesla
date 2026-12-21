@@ -1,11 +1,11 @@
 # When nearby
 
-Arm one command, and the watch sends it over Bluetooth the next time the car is in range. Use it to open the frunk or the trunk as you walk up, or to lock the car once you are back near it.
+Arm one command, and the watch sends it over Bluetooth the next time the car is in range. Use it to open the frunk or the trunk as you walk up, to lock the car once you are back near it, or to unlock the doors.
 
 !!! warning "It fires on Bluetooth range, not when you reach the car"
-    The command goes out as soon as the watch can reach the car over Bluetooth. That can be tens of metres away, or through a wall or a floor. An armed **Open frunk** or **Open trunk** can open while you are still walking up, or while you pass by without going to the car, and stays open until someone closes it.
+    The command goes out as soon as the watch can reach the car over Bluetooth. That can be tens of metres away, or through a wall or a floor. An armed **Open frunk** or **Open trunk** can open while you are still walking up, or while you pass by without going to the car, and stays open until someone closes it. An armed **Unlock** unlocks the doors the same way, before you are standing at the car.
 
-    Arm frunk or trunk only when you are heading to the car, and cancel if your plans change. As with any key that unlocks on approach, someone with special radio equipment near you while a command is armed could relay it to the car; the window is ten minutes, and it can only ever open the frunk or trunk, or lock.
+    Arm frunk, trunk or unlock only when you are heading to the car, and cancel if your plans change. Unlock is off until you hold to arm it, and it disarms itself when it runs or when the ten minutes run out. It is never left on in the background. As with any key that unlocks on approach, someone with special radio equipment near you while a command is armed could relay it to the car; the window is ten minutes, and it can only ever open the frunk or trunk, lock, or unlock.
 
 It is **off until you arm a command**. Nothing is watched, scanned or sent before that.
 
@@ -29,7 +29,7 @@ It is **off until you arm a command**. Nothing is watched, scanned or sent befor
 </figure>
 </div>
 
-The command is the one the confirmation screen names, such as **Open frunk**, **Close trunk** or **Lock**. The watch does not pick a different direction when the car appears.
+The command is the one the confirmation screen names, such as **Open frunk**, **Close trunk**, **Lock** or **Unlock**. The watch does not pick a different direction when the car appears. For **Unlock** the screen says **Unlocks in Bluetooth range**, in place of the note the other commands use.
 
 You can arm from anywhere, the first time too. The first time, the watch asks for permission to show notifications.
 
@@ -39,7 +39,7 @@ If the car is already in range when you arm, the command goes out at once. If th
 
 - **One command.** Arming another one replaces the first.
 - **Ten minutes.** The home screen shows the command and the minutes left. If the car does not show up in that time, the command is dropped and you get a short notification such as "Expired · Open frunk".
-- **Once.** When the car is seen, the command is sent and the arm is held until the result is known, so a second sighting does not send it again. If the send certainly did not run, the watch tries again up to twice, and only while the ten minutes are still open. **Not sent** is shown after the last try. A result of **unknown** is not tried again, because the car may already have done it. Unlock is never one of these commands.
+- **Once.** When the car is seen, the command is sent and the arm is held until the result is known, so a second sighting does not send it again. If the send certainly did not run, the watch tries again up to twice, and only while the ten minutes are still open. **Not sent** is shown after the last try. A result of **unknown** is not tried again, because the car may already have done it. The arm is cleared either way, including for **Unlock**.
 - **Cancel in one tap.** While armed, a notification shows the command; the home screen shows the minutes left. Tap **Cancel** on the notification, or on the app's home screen. Tapping the notification itself opens the app and does not cancel.
 
 <div class="screens" markdown>
@@ -64,10 +64,13 @@ Only commands the car handles over Bluetooth without waking up:
 - **Open frunk**
 - **Open trunk** and **Close trunk**
 - **Lock**
+- **Unlock**
 
-As with the usual buttons, the choice follows the car's known state: **Lock** is offered only while the car is unlocked, and the trunk shows **Open trunk** or **Close trunk** depending on whether it is closed or open.
+As with the usual buttons, the choice follows the car's known state: **Lock** is offered only while the car is unlocked, **Unlock** only while the car is known to be locked, and the trunk shows **Open trunk** or **Close trunk** depending on whether it is closed or open. When the lock state is unknown, the row offers **Lock**, not **Unlock**.
 
-**Unlock is not on the list.** The car would unlock the moment your watch came into range, without you looking at it. Climate, lights, horn, windows, Sentry, charging, the charge port and the driver door are not on the list either.
+**Unlock** uses the same hold as the others. It is not armed by itself, and it drops out as soon as it runs or the ten minutes pass. When it runs, the confirmation screen shows the check and the same short buzz as the other commands if you are still on that screen. If you are not, the watch posts **Sent · Unlock** with **The doors are unlocked**, on a notification that pops up so it is harder to miss. That notification does not add a permission.
+
+Climate, lights, horn, windows, Sentry, charging, the charge limit, the charging current, the charge port and the driver door are not on the list.
 
 ## Bluetooth only
 

@@ -134,111 +134,14 @@ class ConfirmActivity : ComponentActivity() {
                     }
                 }
                 val armed by vm.armed.collectAsState()
-                val state = rememberTransformingLazyColumnState()
-                val label = ui.label?.string().orEmpty()
-                val canHold = ui.phase == Phase.READY || ui.phase == Phase.ERROR
-                // With two holds the captions already say which is which: no shared hint.
-                val hint = when {
-                    ui.phase != Phase.READY -> null
-                    armMode && !ui.nearby -> stringResource(R.string.nearby_unavailable_now)
-                    armMode -> stringResource(R.string.nearby_hold)
-                    ui.nearby -> null
-                    else -> stringResource(R.string.confirm_hold)
-                }
-                val shown = ui.message?.string() ?: hint
-                // Scrolls, so long messages in any language never sit under the round bezel.
-                AppScaffold {
-                    ScreenScaffold(scrollState = state) { padding ->
-                        TransformingLazyColumn(state = state, contentPadding = padding, horizontalAlignment = Alignment.CenterHorizontally) {
-                            item { Text(label, fontSize = if (ui.nearby && !armMode) 18.sp else 20.sp, fontWeight = FontWeight.Light, textAlign = TextAlign.Center, maxLines = 3) }
-                            item { Text(ui.age?.string().orEmpty(), fontSize = 11.sp, color = TeslaColors.Muted, textAlign = TextAlign.Center) }
-                            if (ui.nearby && canHold) {
-                                // It fires on radio range, not on arrival: say so above the holds, where it is seen at rest.
-                                item {
-                                    Text(
-                                        stringResource(R.string.nearby_range_note), fontSize = 11.sp, color = TeslaColors.Amber,
-                                        textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(horizontal = 4.dp),
-                                    )
-                                }
-                            }
-                            item {
-                                when (ui.phase) {
-                                    Phase.DONE -> Image(
-                                        painterResource(R.drawable.ic_check), null,
-                                        modifier = Modifier.padding(top = 12.dp).size(64.dp), colorFilter = ColorFilter.tint(TeslaColors.Green),
-                                    )
-                                    // Nothing to hold until the command is resolved, so the layout never shifts under a finger.
-                                    Phase.RESOLVING -> Spacer(Modifier.height(96.dp))
-                                    else -> Row(
-                                        Modifier.padding(top = 4.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(0.dp),
-                                        verticalAlignment = Alignment.Top,
-                                    ) {
-                                        // Both holds sit in same-height slots, so their captions line up.
-                                        // Two holds must both sit inside the circle, so they are smaller than a lone one (both ≥ 48 dp).
-                                        val slot = if (armMode || !ui.nearby) 72.dp else 52.dp
-                                        if (!armMode) {
-                                            HoldSlot(slot, if (ui.nearby) stringResource(R.string.nearby_now) else null) {
-                                                HoldToConfirmButton(
-                                                    icon = iconFor(action), label = label, active = false, size = if (ui.nearby) 52.dp else 72.dp,
-                                                    enabled = canHold, onConfirmed = vm::confirm,
-                                                )
-                                            }
-                                        }
-                                        // Same 600 ms hold, marked with a stopwatch: arms the command shown above for when the car is near.
-                                        if (ui.nearby) {
-                                            HoldSlot(slot, stringResource(R.string.nearby_hold_caption)) {
-                                                Box {
-                                                    // Outlined next to the filled "Now" hold, so the two never look alike.
-                                                    HoldToConfirmButton(
-                                                        icon = iconFor(action), label = stringResource(R.string.nearby_arm_description, label), active = false,
-                                                        size = if (armMode) 72.dp else 48.dp, enabled = canHold, outlined = !armMode,
-                                                        onConfirmed = vm::armNearby,
-                                                    )
-                                                    Image(
-                                                        painterResource(R.drawable.ic_timer), null,
-                                                        modifier = Modifier.align(Alignment.TopEnd).size(20.dp)
-                                                            .background(TeslaColors.Accent, CircleShape).padding(3.dp),
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            shown?.let {
-                                item {
-                                    Text(
-                                        it, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 3,
-                                        modifier = Modifier.padding(top = 8.dp, start = 12.dp, end = 12.dp),
-                                        color = if (ui.phase == Phase.ERROR || ui.phase == Phase.UNCERTAIN) TeslaColors.Red else TeslaColors.Muted,
-                                    )
-                                }
-                            }
-                            if (ui.nearby && canHold) {
-                                if (armed != null) {
-                                    item {
-                                        Text(
-                                            stringResource(R.string.nearby_replaces), fontSize = 11.sp, color = TeslaColors.Amber,
-                                            textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    /** A hold centred in a fixed-height slot, with an optional caption that may wrap but is never cut. */
-    @Composable
-    private fun HoldSlot(height: Dp, caption: String?, hold: @Composable () -> Unit) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(74.dp)) {
-            Box(Modifier.height(height + 4.dp), contentAlignment = Alignment.Center) { hold() }
-            caption?.let {
-                Text(it, fontSize = 11.sp, color = TeslaColors.Muted, maxLines = 2, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 2.dp))
+                ConfirmScreen(
+                    ui = ui,
+                    action = action,
+                    armMode = armMode,
+                    replacing = armed != null,
+                    onConfirm = vm::confirm,
+                    onArm = vm::armNearby,
+                )
             }
         }
     }
@@ -250,5 +153,118 @@ class ConfirmActivity : ComponentActivity() {
         fun intent(ctx: Context, action: QuickAction, arm: Boolean = false): Intent =
             Intent(ctx, ConfirmActivity::class.java).putExtra(EXTRA_ACTION, action.name).putExtra(EXTRA_ARM, arm)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    }
+}
+
+/**
+ * Hold to confirm, and the second hold that arms a nearby command. [unlockRisk] replaces the usual
+ * range note with the doors-unlock warning. A screenshot can draw this without the activity.
+ */
+@Composable
+internal fun ConfirmScreen(
+    ui: ConfirmUi,
+    action: QuickAction,
+    armMode: Boolean,
+    replacing: Boolean,
+    onConfirm: () -> Unit,
+    onArm: () -> Unit,
+) {
+    val state = rememberTransformingLazyColumnState()
+    val label = ui.label?.string().orEmpty()
+    val canHold = ui.phase == Phase.READY || ui.phase == Phase.ERROR
+    // With two holds the captions already say which is which: no shared hint.
+    val hint = when {
+        ui.phase != Phase.READY -> null
+        armMode && !ui.nearby -> stringResource(R.string.nearby_unavailable_now)
+        armMode -> stringResource(R.string.nearby_hold)
+        ui.nearby -> null
+        else -> stringResource(R.string.confirm_hold)
+    }
+    val shown = ui.message?.string() ?: hint
+    AppScaffold {
+        ScreenScaffold(scrollState = state) { padding ->
+            TransformingLazyColumn(state = state, contentPadding = padding, horizontalAlignment = Alignment.CenterHorizontally) {
+                item { Text(label, fontSize = if (ui.nearby && !armMode) 18.sp else 20.sp, fontWeight = FontWeight.Light, textAlign = TextAlign.Center, maxLines = 3) }
+                item { Text(ui.age?.string().orEmpty(), fontSize = 11.sp, color = TeslaColors.Muted, textAlign = TextAlign.Center) }
+                if (ui.nearby && canHold) {
+                    // It fires on radio range, not on arrival. Unlock says so in plain words: the doors open.
+                    item {
+                        Text(
+                            stringResource(if (ui.unlockRisk) R.string.nearby_unlock_warning else R.string.nearby_range_note),
+                            fontSize = 11.sp, color = TeslaColors.Amber,
+                            textAlign = TextAlign.Center, maxLines = 3, modifier = Modifier.padding(horizontal = 4.dp),
+                        )
+                    }
+                }
+                item {
+                    when (ui.phase) {
+                        Phase.DONE -> Image(
+                            painterResource(R.drawable.ic_check), null,
+                            modifier = Modifier.padding(top = 12.dp).size(64.dp), colorFilter = ColorFilter.tint(TeslaColors.Green),
+                        )
+                        Phase.RESOLVING -> Spacer(Modifier.height(96.dp))
+                        else -> Row(
+                            Modifier.padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(0.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            val slot = if (armMode || !ui.nearby) 72.dp else 52.dp
+                            if (!armMode) {
+                                HoldSlot(slot, if (ui.nearby) stringResource(R.string.nearby_now) else null) {
+                                    HoldToConfirmButton(
+                                        icon = iconFor(action), label = label, active = false, size = if (ui.nearby) 52.dp else 72.dp,
+                                        enabled = canHold, onConfirmed = onConfirm,
+                                    )
+                                }
+                            }
+                            if (ui.nearby) {
+                                HoldSlot(slot, stringResource(R.string.nearby_hold_caption)) {
+                                    Box {
+                                        HoldToConfirmButton(
+                                            icon = iconFor(action), label = stringResource(R.string.nearby_arm_description, label), active = false,
+                                            size = if (armMode) 72.dp else 48.dp, enabled = canHold, outlined = !armMode,
+                                            onConfirmed = onArm,
+                                        )
+                                        Image(
+                                            painterResource(R.drawable.ic_timer), null,
+                                            modifier = Modifier.align(Alignment.TopEnd).size(20.dp)
+                                                .background(TeslaColors.Accent, CircleShape).padding(3.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                shown?.let {
+                    item {
+                        Text(
+                            it, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 3,
+                            modifier = Modifier.padding(top = 8.dp, start = 12.dp, end = 12.dp),
+                            color = if (ui.phase == Phase.ERROR || ui.phase == Phase.UNCERTAIN) TeslaColors.Red else TeslaColors.Muted,
+                        )
+                    }
+                }
+                if (ui.nearby && canHold && replacing) {
+                    item {
+                        Text(
+                            stringResource(R.string.nearby_replaces), fontSize = 11.sp, color = TeslaColors.Amber,
+                            textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A hold centred in a fixed-height slot, with an optional caption that may wrap but is never cut. */
+@Composable
+private fun HoldSlot(height: Dp, caption: String?, hold: @Composable () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(74.dp)) {
+        Box(Modifier.height(height + 4.dp), contentAlignment = Alignment.Center) { hold() }
+        caption?.let {
+            Text(it, fontSize = 11.sp, color = TeslaColors.Muted, maxLines = 2, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 2.dp))
+        }
     }
 }

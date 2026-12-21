@@ -4,6 +4,16 @@ Notes written by hand for changes that need more than a pull request title: what
 
 A section heading is exactly the tag (`## v0.8.0`), so the workflow can find it.
 
+## v0.14.0
+
+### Upgrading
+
+- Nothing to do. Install the new APK over the old one. **Unlock** appears under **When nearby** only while the car is known to be locked, and only after you hold to arm it.
+
+### Added
+
+- **Unlock in When nearby.** The same one-shot arm as frunk, trunk and lock. It is off until you hold to arm it, and it disarms itself when it runs or when the ten minutes run out. The confirmation and the home row say **Unlocks in Bluetooth range**. When it runs, the confirmation screen gives the same check and short buzz as the other commands, and a notification says the doors are unlocked. It stays on Bluetooth and does not wake the car. No new permission.
+
 ## v0.13.0
 
 ### Upgrading

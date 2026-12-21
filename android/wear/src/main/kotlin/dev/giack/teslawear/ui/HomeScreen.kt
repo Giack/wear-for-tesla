@@ -301,11 +301,12 @@ private fun ActionGrid(
 }
 
 /**
- * "When nearby": opens the confirmation in arm mode for frunk, trunk and lock (when it would lock), and
- * shows the armed command with the minutes left and a one-tap cancel.
+ * "When nearby": opens the confirmation in arm mode for frunk, trunk, lock (when it would lock) and
+ * unlock (when the car is known locked). Shows the armed command with the minutes left and a one-tap cancel.
+ * Unlock is the same hold as the others, with a warning that the doors open in Bluetooth range.
  */
 @Composable
-private fun NearbySection(armedFlow: StateFlow<Armed?>, onCancel: () -> Unit, s: Snapshot?, now: Long) {
+internal fun NearbySection(armedFlow: StateFlow<Armed?>, onCancel: () -> Unit, s: Snapshot?, now: Long) {
     val context = LocalContext.current
     val armed by armedFlow.collectAsState()
     // A clock that ticks only while something is armed and this screen is shown: the chip counts down
@@ -337,6 +338,16 @@ private fun NearbySection(armedFlow: StateFlow<Armed?>, onCancel: () -> Unit, s:
             }
         }
         Text(stringResource(R.string.nearby_arm), fontSize = 11.sp, color = TeslaColors.Muted)
+        val offersUnlock = listOf(QuickAction.FRUNK, QuickAction.TRUNK, QuickAction.LOCK).any { action ->
+            ToggleResolver.resolve(action, s, now).command == VehicleCommand.Unlock
+        }
+        if (command == VehicleCommand.Unlock || offersUnlock) {
+            Text(
+                stringResource(R.string.nearby_unlock_warning),
+                fontSize = 10.sp, color = TeslaColors.Amber, textAlign = TextAlign.Center, maxLines = 3,
+                modifier = Modifier.fillMaxWidth(0.86f).padding(top = 2.dp, start = 8.dp, end = 8.dp),
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
             listOf(QuickAction.FRUNK, QuickAction.TRUNK, QuickAction.LOCK).forEach { a ->
                 val resolved = ToggleResolver.resolve(a, s, now).command

@@ -148,14 +148,22 @@ class ConfirmControllerTest {
     @Test fun theNearbyHoldIsOfferedOnlyForAllowListedCommands() = runTest {
         val frunk = controller(QuickAction.FRUNK, locked2hAgo, nearby = armedFrunk).also { it.resolve() }
         assertTrue(frunk.ui.value.nearby)
-        // Locked car: the lock button resolves to Unlock, which never runs on its own.
+        assertFalse(frunk.ui.value.unlockRisk)
+        // Locked car: the lock button resolves to Unlock, armed the same way, with the doors warning.
         val unlock = controller(QuickAction.LOCK, locked2hAgo, nearby = armedFrunk).also { it.resolve() }
-        assertFalse(unlock.ui.value.nearby)
+        assertTrue(unlock.ui.value.nearby)
+        assertTrue(unlock.ui.value.unlockRisk)
+        // Unlocked car: the same button resolves to Lock, which has no unlock warning.
+        val lock = controller(QuickAction.LOCK, locked2hAgo.copy(locked = false), nearby = armedFrunk).also { it.resolve() }
+        assertTrue(lock.ui.value.nearby)
+        assertFalse(lock.ui.value.unlockRisk)
         val climate = controller(QuickAction.CLIMATE, locked2hAgo, nearby = armedFrunk).also { it.resolve() }
         assertFalse(climate.ui.value.nearby)
-        // A watch that cannot watch for the car gets no second hold.
-        val unsupported = controller(QuickAction.FRUNK, locked2hAgo).also { it.resolve() }
+        assertFalse(climate.ui.value.unlockRisk)
+        // A watch that cannot watch for the car gets no second hold, and no nearby warning.
+        val unsupported = controller(QuickAction.LOCK, locked2hAgo).also { it.resolve() }
         assertFalse(unsupported.ui.value.nearby)
+        assertFalse(unsupported.ui.value.unlockRisk)
     }
 
     @Test fun armingUsesTheResolvedCommandAndNotTheRouter() = runTest {
@@ -178,10 +186,20 @@ class ConfirmControllerTest {
 
     @Test fun anUnsafeCommandIsNeverArmed() = runTest {
         val rec = Recorder()
-        val c = controller(QuickAction.LOCK, locked2hAgo, rec = rec, nearby = armedFrunk)
+        val c = controller(QuickAction.CLIMATE, locked2hAgo, rec = rec, nearby = armedFrunk)
         c.resolve(); c.armNearby()
         assertEquals(emptyList<VehicleCommand>(), rec.armed)
         assertEquals(Phase.READY, c.ui.value.phase)
+    }
+
+    @Test fun armingUnlockUsesTheResolvedCommandAndNotTheRouter() = runTest {
+        val rec = Recorder()
+        val c = controller(QuickAction.LOCK, locked2hAgo, rec = rec, nearby = armedFrunk)
+        c.resolve(); c.armNearby()
+        assertEquals(listOf<VehicleCommand>(VehicleCommand.Unlock), rec.armed)
+        assertEquals(emptyList<VehicleCommand>(), rec.sent)
+        assertEquals(Phase.DONE, c.ui.value.phase)
+        assertEquals(text(R.string.nearby_armed_window, 10, text(R.string.command_unlock)), c.ui.value.message)
     }
 
     @Test fun armingNextToTheCarReportsTheSend() = runTest {
