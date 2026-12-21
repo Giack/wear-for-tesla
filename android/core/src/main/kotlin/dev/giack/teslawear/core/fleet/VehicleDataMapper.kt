@@ -25,6 +25,7 @@ object VehicleDataMapper {
         val charge = response.obj("charge_state")
         val climate = response.obj("climate_state")
         val vehicle = response.obj("vehicle_state")
+        val drive = response.obj("drive_state")
         val charging = charge?.string("charging_state")?.let { it == "Charging" }
         val windows = listOf("fd_window", "fp_window", "rd_window", "rp_window").mapNotNull { vehicle?.int(it) }
         return Snapshot(
@@ -46,6 +47,8 @@ object VehicleDataMapper {
             windowsOpen = if (windows.isEmpty()) null else windows.any { it != 0 },
             trunkOpen = vehicle?.int("rt")?.let { it != 0 },
             frunkOpen = vehicle?.int("ft")?.let { it != 0 },
+            latitude = drive?.double("latitude"),
+            longitude = drive?.double("longitude"),
             // vehicle_data only answers while the car is awake.
             asleep = false,
             updatedAtMs = nowMs,

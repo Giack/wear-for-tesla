@@ -82,7 +82,7 @@ class FleetApiClient(
 
     override suspend fun vehicleData(vin: String): FleetResult<Snapshot> {
         val url = baseUrl().newBuilder().addPathSegments("api/1/vehicles/$vin/vehicle_data")
-            .addQueryParameter("endpoints", "charge_state;climate_state;vehicle_state;vehicle_config").build()
+            .addQueryParameter("endpoints", "charge_state;climate_state;vehicle_state;vehicle_config;drive_state").build()
         return call(UsageKind.DATA, Request.Builder().url(url).get()) { VehicleDataMapper.map(it, nowMs()) }
     }
 

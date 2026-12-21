@@ -33,6 +33,9 @@ data class Snapshot(
     val windowsOpen: Boolean? = null,
     val trunkOpen: Boolean? = null,
     val frunkOpen: Boolean? = null,
+    /** Last Fleet `drive_state` fix. Null when the car has not reported a position. Never the watch's position. */
+    val latitude: Double? = null,
+    val longitude: Double? = null,
     /** The car was asleep at the last check: the other fields date from before it fell asleep. */
     val asleep: Boolean? = null,
     val updatedAtMs: Long,
@@ -71,6 +74,9 @@ data class Snapshot(
         windowsOpen = newer.windowsOpen ?: windowsOpen,
         trunkOpen = newer.trunkOpen ?: trunkOpen,
         frunkOpen = newer.frunkOpen ?: frunkOpen,
+        // A Bluetooth read has no fix. Keep the parked pair, and never mix a new latitude with an old longitude.
+        latitude = if (newer.latitude != null && newer.longitude != null) newer.latitude else latitude,
+        longitude = if (newer.latitude != null && newer.longitude != null) newer.longitude else longitude,
         asleep = newer.asleep ?: asleep,
         updatedAtMs = newer.updatedAtMs,
         checkedAtMs = newer.checkedAtMs ?: checkedAtMs,

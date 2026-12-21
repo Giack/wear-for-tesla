@@ -5,8 +5,14 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- No neverForLocation: with it Android drops beacon-like adverts, which is how Teslas advertise. -->
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <!-- Fine: BLE scan (Teslas advertise as beacons) and, on Find my car only, the watch's GPS. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Coarse: Find my car, requested only while that screen is open. No background location. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.sensor.compass" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
