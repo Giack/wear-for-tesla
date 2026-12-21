@@ -7,6 +7,7 @@ import com.tesla.generated.vcsec.Vcsec
 import dev.giack.teslawear.core.BleLink
 import dev.giack.teslawear.core.BleRange
 import dev.giack.teslawear.core.RangeReading
+import dev.giack.teslawear.core.SingleFlight
 import dev.giack.teslawear.core.Snapshot
 import dev.giack.teslawear.diag.Diag
 import dev.giack.teslawear.core.setup.VehicleScope
@@ -49,6 +50,7 @@ class AndroidBleLink(
     // BLE handshakes are checked against vehicle keys pinned through Fleet API (when known).
     private val executor = CommandExecutor(vin, key, transport, cache, timeoutMs = 10_000, pins = pins, trustedPins = false)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val readFlight = SingleFlight<Snapshot?>(scope)
     private var idleJob: Job? = null
 
     /** Why the last BLE status read failed; shown by the setup diagnostics. */
@@ -160,6 +162,11 @@ class AndroidBleLink(
     /** Tile and background read: no scan (Android rejects it outside the foreground); a direct connection to the remembered address. */
     override suspend fun readKnownCarStatus(): Snapshot? {
         if (!useKnownCar()) return null
+        idleJob?.cancel()
+        if (!transport.tryConnect(KNOWN_CAR_CONNECT_TIMEOUT_MS)) {
+            forgetDevice()
+            return null
+        }
         return readStatus()
     }
 
@@ -192,9 +199,9 @@ class AndroidBleLink(
         }
     }
 
-    override suspend fun readStatus(): Snapshot? {
+    override suspend fun readStatus(): Snapshot? = readFlight.run {
         idleJob?.cancel()
-        val status = vcsecStatus() ?: return null
+        val status = vcsecStatus() ?: return@run null
         var snapshot = BleStatusMapper.fromVcsec(status, nowMs())
         if (!BleStatusMapper.isAsleep(status)) {
             for (request in VehicleReads.carServerDataRequests()) {
@@ -205,7 +212,7 @@ class AndroidBleLink(
             }
         }
         scheduleDisconnect()
-        return snapshot
+        snapshot
     }
 
     /**
@@ -274,6 +281,7 @@ class AndroidBleLink(
         private const val SCAN_MS = 3_000L
         private const val PRESENCE_SCAN_CAP_MS = 3_000L
         private const val DIRECT_PROBE_MS = 8_000L
+        private const val KNOWN_CAR_CONNECT_TIMEOUT_MS = 4_000L
         private const val WAKE_PROBE_MS = 2_500L
         private const val SEEN_GRACE_MS = 30_000L
         private const val IDLE_DISCONNECT_MS = 10_000L

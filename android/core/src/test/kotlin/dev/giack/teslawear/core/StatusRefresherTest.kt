@@ -52,6 +52,15 @@ class StatusRefresherTest {
         val ble = FakeBle(reachable = true)
         refresher(ble, FakeCloud(), MemorySnapshots(snap(updatedAtMs = now - 2 * 60_000))).refresh(RefreshTrigger.TILE_VIEW)
         assertEquals(0, ble.probes)
+        assertEquals(0, ble.knownReads)
+    }
+
+    @Test fun tileRefreshSkipsWhenRecentlyCheckedAsleep() = runTest {
+        val ble = FakeBle(known = snap(locked = true, updatedAtMs = now, channel = Channel.BLE))
+        val stored = snap(updatedAtMs = 1).copy(asleep = true, checkedAtMs = now - 2 * 60_000)
+        val result = refresher(ble, FakeCloud(), MemorySnapshots(stored)).refresh(RefreshTrigger.TILE_VIEW)
+        assertEquals(0, ble.knownReads)
+        assertEquals(stored, result)
     }
 
     // The Tile runs as a service: Android rejects its scans (location is foreground-only), seen on the watch.
@@ -219,8 +228,19 @@ class StatusRefresherTest {
 
     // The app was opened (or the car checked) a few minutes ago: the background run adds nothing.
     @Test fun backgroundSkipsTheCloudWhenRecentlyChecked() = runTest {
+        val ble = FakeBle(known = snap(locked = true, updatedAtMs = now, channel = Channel.BLE))
         val cloud = FakeCloud().apply { api.data = FleetResult.Ok(snap(batteryPct = 80, updatedAtMs = now)) }
-        refresher(FakeBle(), cloud, MemorySnapshots(snap(batteryPct = 50, updatedAtMs = now - 10 * 60_000))).refresh(RefreshTrigger.BACKGROUND)
+        refresher(ble, cloud, MemorySnapshots(snap(batteryPct = 50, updatedAtMs = now - 10 * 60_000))).refresh(RefreshTrigger.BACKGROUND)
+        assertEquals(0, ble.knownReads)
+        assertEquals(0, cloud.api.dataCalls)
+    }
+
+    @Test fun backgroundSkipsBleAndCloudWhenRecentlyCheckedAsleep() = runTest {
+        val ble = FakeBle(known = snap(locked = true, updatedAtMs = now, channel = Channel.BLE))
+        val cloud = FakeCloud().apply { api.data = FleetResult.Ok(snap(batteryPct = 80, updatedAtMs = now)) }
+        val stored = snap(batteryPct = 50, updatedAtMs = 1).copy(asleep = true, checkedAtMs = now - 10 * 60_000)
+        refresher(ble, cloud, MemorySnapshots(stored)).refresh(RefreshTrigger.BACKGROUND)
+        assertEquals(0, ble.knownReads)
         assertEquals(0, cloud.api.dataCalls)
     }
 

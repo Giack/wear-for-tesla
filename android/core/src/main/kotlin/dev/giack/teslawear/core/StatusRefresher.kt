@@ -62,13 +62,14 @@ class StatusRefresher(
         val read: Snapshot? = when (trigger) {
             // The Tile is a service: Android rejects its scans (location is foreground-only), so it connects directly.
             RefreshTrigger.TILE_VIEW ->
-                if (current != null && nowMs() - current.updatedAtMs < TILE_STALE_MS) null else knownCarViaBle()
+                if (current != null && nowMs() - current.lastCheckMs < TILE_STALE_MS) null else knownCarViaBle()
             RefreshTrigger.CONFIRM_SCREEN -> withTimeoutOrNull(CONFIRM_BUDGET_MS) { viaBle(CONFIRM_BUDGET_MS) }
             RefreshTrigger.APP_OPEN ->
                 viaBle(BLE_PROBE_MS) ?: if (current != null && appOpenIsFresh(current)) null else viaCloud(current)
             RefreshTrigger.MANUAL -> viaBle(MANUAL_BLE_PROBE_MS) ?: viaCloud(current, wake = true)
-            RefreshTrigger.BACKGROUND -> knownCarViaBle()
-                ?: if (current != null && nowMs() - current.lastCheckMs < BACKGROUND_FRESH_MS) null else viaCloud(current)
+            RefreshTrigger.BACKGROUND ->
+                if (current != null && nowMs() - current.lastCheckMs < BACKGROUND_FRESH_MS) null
+                else knownCarViaBle() ?: viaCloud(current)
             RefreshTrigger.AFTER_COMMAND -> null
         }
         if (read == null) return current

@@ -156,7 +156,7 @@ class AppGraph(private val context: Context) {
     }
 
     /** Asks Tile and complications to redraw. [fromCache] skips the Tile's Bluetooth read. */
-    fun notifySurfaces(fromCache: Boolean = false) {
+    fun notifySurfaces(fromCache: Boolean = true) {
         if (fromCache) cacheOnlyUntilMs = System.currentTimeMillis() + CACHE_ONLY_MS
         surfaceUpdaters.forEach { it(context) }
     }
@@ -226,7 +226,7 @@ class AppGraph(private val context: Context) {
     }
 
     private companion object {
-        const val CACHE_ONLY_MS = 2_000L
+        const val CACHE_ONLY_MS = 10_000L
     }
 }
 
