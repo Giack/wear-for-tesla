@@ -21,6 +21,7 @@ class NearbyCommandTest {
         VehicleCommand.SetTemp(21f), VehicleCommand.ChargePortOpen, VehicleCommand.ChargePortClose,
         VehicleCommand.VentWindows, VehicleCommand.CloseWindows, VehicleCommand.FlashLights, VehicleCommand.Honk,
         VehicleCommand.SentryOn, VehicleCommand.SentryOff, VehicleCommand.ChargeStart, VehicleCommand.ChargeStop,
+        VehicleCommand.SetChargeLimit(80), VehicleCommand.SetChargingAmps(16),
         VehicleCommand.UnlatchDriverDoor,
     )
 
@@ -160,7 +161,7 @@ class NearbyCommandTest {
             VehicleCommand.Unlock, VehicleCommand.ClimateOn, VehicleCommand.UnlatchDriverDoor, VehicleCommand.Honk, VehicleCommand.WakeVehicle,
         ).forEach { assertFalse("$it", it.isNearbySafe()) }
         val arm = NearbyArm(MemoryNearbyStore())
-        listOf("unlock", "climate", "door", "horn", "wake", "", "temp:21.0", "port").forEach { code ->
+        listOf("unlock", "climate", "door", "horn", "wake", "", "temp:21.0", "port", "limit:90", "amps:16").forEach { code ->
             assertFalse(code, arm.arm(code, t0))
             assertNull(code, arm.armed)
         }

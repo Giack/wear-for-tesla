@@ -4,6 +4,16 @@ Notes written by hand for changes that need more than a pull request title: what
 
 A section heading is exactly the tag (`## v0.8.0`), so the workflow can find it.
 
+## v0.13.0
+
+### Upgrading
+
+- Nothing to do. Install the new APK over the old one. The charge limit and the charging current show up after the next reading from the car. Until then the controls show a dash.
+
+### Added
+
+- **Charge limit and charging current.** On the home screen, under the battery, you can set the charge limit and the charging current. The limit runs from 50% to 100% in steps of 5. The current runs from 5 A up to the maximum the car reports, and never above 48 A. Tapping + or − only changes the number on the watch. Hold the check to send it. Looking at the battery, or changing the number, does not wake the car. A sleeping car is woken only after that hold, over Bluetooth when the car is near and through the Fleet API otherwise.
+
 ## v0.12.0
 
 ### Upgrading

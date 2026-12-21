@@ -3,6 +3,7 @@ package dev.giack.teslawear.ui
 import dev.giack.teslawear.R
 import dev.giack.teslawear.core.Age
 import dev.giack.teslawear.core.Channel
+import dev.giack.teslawear.core.ChargeAdjust
 import dev.giack.teslawear.core.CommandFollowUp
 import dev.giack.teslawear.core.Progress
 import dev.giack.teslawear.core.QuickAction
@@ -39,6 +40,10 @@ data class HomeUi(
     /** The message reports a failure (drawn in red) rather than progress. */
     val messageIsError: Boolean = false,
     val pendingTemp: Float? = null,
+    /** Charge limit the user has dialled in and not confirmed. Null when it matches the car. */
+    val pendingChargeLimit: Int? = null,
+    /** Charging current the user has dialled in and not confirmed. Null when it matches the car. */
+    val pendingChargingAmps: Int? = null,
     val authRequired: Boolean = false,
     /** False in Bluetooth mode, where a role-limited command has to say that it needs Fleet mode. */
     val fleetMode: Boolean = false,
@@ -110,6 +115,46 @@ class HomeController(
         run(resolved.command)
     }
 
+    /**
+     * One step of the charge limit. Changes the number on screen only: the car is not commanded,
+     * and a sleeping car is not woken, until [confirmChargeLimit].
+     */
+    fun adjustChargeLimit(deltaSteps: Int) {
+        if (deltaSteps == 0 || _ui.value.busy) return
+        val known = _ui.value.snapshot?.chargeLimitPct
+        val base = _ui.value.pendingChargeLimit ?: known ?: ChargeAdjust.DEFAULT_PERCENT
+        val next = ChargeAdjust.stepPercent(base, deltaSteps)
+        _ui.value = _ui.value.copy(pendingChargeLimit = next.takeUnless { known != null && it == known })
+    }
+
+    /**
+     * One amp of charging current, clamped to the car's maximum when it reported one.
+     * Changes the number on screen only, until [confirmChargingAmps].
+     */
+    fun adjustChargingAmps(deltaSteps: Int) {
+        if (deltaSteps == 0 || _ui.value.busy) return
+        val known = _ui.value.snapshot?.chargingAmps
+        val max = _ui.value.snapshot?.chargingAmpsMax
+        val base = _ui.value.pendingChargingAmps ?: known ?: ChargeAdjust.DEFAULT_AMPS
+        val next = ChargeAdjust.stepAmps(base, deltaSteps, max)
+        _ui.value = _ui.value.copy(pendingChargingAmps = next.takeUnless { known != null && it == known })
+    }
+
+    /** Sends the dialled-in charge limit. Does nothing when the user has not changed it. */
+    suspend fun confirmChargeLimit() {
+        val pending = _ui.value.pendingChargeLimit ?: return
+        if (_ui.value.busy) return
+        run(VehicleCommand.SetChargeLimit(ChargeAdjust.clampPercent(pending)))
+    }
+
+    /** Sends the dialled-in charging current. Does nothing when the user has not changed it. */
+    suspend fun confirmChargingAmps() {
+        val pending = _ui.value.pendingChargingAmps ?: return
+        if (_ui.value.busy) return
+        val max = _ui.value.snapshot?.chargingAmpsMax
+        run(VehicleCommand.SetChargingAmps(ChargeAdjust.clampAmps(pending, max)))
+    }
+
     /** ±0.5 °C steps, sent once the user stops tapping for [debounceMs]. */
     fun adjustTemp(delta: Float) {
         val base = _ui.value.pendingTemp ?: _ui.value.snapshot?.setTempC ?: DEFAULT_TEMP
@@ -139,9 +184,20 @@ class HomeController(
             command.stateCode() != null &&
             (done.channel == Channel.CLOUD || outcome.woke)
         // The outcome replaces "running" before the follow-up waits, and each read updates the car data underneath.
+        val ok = done?.result == CommandResult.Ok
         val pending = _ui.value.pendingTemp.takeUnless { command is VehicleCommand.SetTemp && it == command.celsius }
-        _ui.value = _ui.value.copy(message = message, messageIsError = message != null, pendingTemp = pending,
-            authRequired = _ui.value.authRequired || outcome == RouteOutcome.AuthRequired)
+        // A failed change stays on screen so the user can hold to send it again.
+        val pendingLimit = _ui.value.pendingChargeLimit.takeUnless {
+            ok && command is VehicleCommand.SetChargeLimit && it == command.percent
+        }
+        val pendingAmps = _ui.value.pendingChargingAmps.takeUnless {
+            ok && command is VehicleCommand.SetChargingAmps && it == command.amps
+        }
+        _ui.value = _ui.value.copy(
+            message = message, messageIsError = message != null, pendingTemp = pending,
+            pendingChargeLimit = pendingLimit, pendingChargingAmps = pendingAmps,
+            authRequired = _ui.value.authRequired || outcome == RouteOutcome.AuthRequired,
+        )
         val fresh = runCatching {
             refreshAfter(CommandFollowUp(command, fleetOrWoken)) { show(it) }
         }.getOrNull()

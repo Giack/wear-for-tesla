@@ -42,6 +42,23 @@ class VehicleDataMapperTest {
         assertEquals(null, VehicleDataMapper.map(fixture("vehicle_data_online.json"), nowMs = 0).chargeLimitPct)
     }
 
+    @Test fun chargingCurrentPrefersTheRequestOverTheDraw() {
+        val json = fixture("vehicle_data_online.json").replace(
+            "\"charging_state\":\"Disconnected\"",
+            "\"charging_state\":\"Charging\",\"charge_current_request\":16,\"charge_current_request_max\":32,\"charging_amps\":15",
+        )
+        val s = VehicleDataMapper.map(json, nowMs = 0)
+        assertEquals(16, s.chargingAmps)
+        assertEquals(32, s.chargingAmpsMax)
+        val drawOnly = fixture("vehicle_data_online.json").replace(
+            "\"charging_state\":\"Disconnected\"",
+            "\"charging_state\":\"Charging\",\"charging_amps\":12",
+        )
+        assertEquals(12, VehicleDataMapper.map(drawOnly, nowMs = 0).chargingAmps)
+        assertEquals(null, VehicleDataMapper.map(drawOnly, nowMs = 0).chargingAmpsMax)
+        assertEquals(null, VehicleDataMapper.map(fixture("vehicle_data_online.json"), nowMs = 0).chargingAmps)
+    }
+
     @Test fun frunkMapsFromFt() {
         val s = VehicleDataMapper.map(fixture("vehicle_data_open.json").replace("\"ft\":0", "\"ft\":1"), nowMs = 0)
         assertEquals(true, s.frunkOpen)

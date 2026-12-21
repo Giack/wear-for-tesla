@@ -1,5 +1,7 @@
 package dev.giack.teslawear.core.fleet
 
+import com.tesla.generated.carserver.server.CarServer
+import dev.giack.teslawear.protocol.VehicleCommand
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -154,5 +156,33 @@ class FleetApiClientTest {
             client.listVehicles(),
         )
         assertEquals("/api/1/vehicles", server.takeRequest().path)
+    }
+
+    @Test fun signedCommandPostsTheChargeLimitAction() = runTest {
+        assertSignedPayload(VehicleCommand.SetChargeLimit(80).payload()) { action ->
+            assertEquals(80, action.chargingSetLimitAction.percent)
+            assertTrue(action.hasChargingSetLimitAction())
+        }
+    }
+
+    @Test fun signedCommandPostsTheChargingCurrentAction() = runTest {
+        assertSignedPayload(VehicleCommand.SetChargingAmps(16).payload()) { action ->
+            assertEquals(16, action.setChargingAmpsAction.chargingAmps)
+            assertTrue(action.hasSetChargingAmpsAction())
+        }
+    }
+
+    private suspend fun assertSignedPayload(payload: ByteArray, check: (CarServer.VehicleAction) -> Unit) {
+        val reply = byteArrayOf(9)
+        server.enqueue(MockResponse().setBody("""{"response":"${Base64.getEncoder().encodeToString(reply)}"}"""))
+        val result = client.signedCommand(vin, payload)
+        assertEquals(listOf(9.toByte()), (result as FleetResult.Ok).value.toList())
+        val req = server.takeRequest()
+        assertEquals("POST", req.method)
+        assertEquals("/api/1/vehicles/$vin/signed_command", req.path)
+        val encoded = Base64.getEncoder().encodeToString(payload)
+        assertTrue(req.body.readUtf8().contains(""""routable_message":"$encoded""""))
+        check(CarServer.Action.parseFrom(payload).vehicleAction)
+        assertEquals(1, meter.counts().commands)
     }
 }

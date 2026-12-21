@@ -164,7 +164,7 @@ Add the Tile for battery, range and up to four commands without opening the app.
 
 ### Climate, closures, charge
 
-Lock and unlock, climate, sentry, frunk, trunk, charge port, start and stop charging, windows, lights, horn, and unlatch the driver door. Sentry, charging and the other commands go over Bluetooth when the car is near. Unlatching the driver door needs Fleet mode, and the watch says so when Fleet mode is off. In Fleet mode the app wakes a sleeping car only to run a command you have confirmed: over Bluetooth when the watch is in range, otherwise with Fleet `wake_up`, then the command once the car is online. The screen shows that new state straight away. A state read never wakes it.
+Lock and unlock, climate, sentry, frunk, trunk, charge port, start and stop charging, the charge limit, the charging current, windows, lights, horn, and unlatch the driver door. The charge limit is 50% to 100%, in steps of 5. The charging current is 5 A up to the maximum the car reports, and never above 48 A. + and − only change the number. Hold the check to send it. Sentry, charging and the other commands go over Bluetooth when the car is near. Unlatching the driver door needs Fleet mode, and the watch says so when Fleet mode is off. In Fleet mode the app wakes a sleeping car only to run a command you have confirmed: over Bluetooth when the watch is in range, otherwise with Fleet `wake_up`, then the command once the car is online. Changing the charge limit or the current follows that same rule. The screen shows that new state straight away. A state read never wakes it.
 
 </article>
 

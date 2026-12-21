@@ -20,6 +20,21 @@ class SnapshotAfterCommandTest {
         assertEquals(false, base.copy(sentryOn = true).afterCommand(VehicleCommand.SentryOff, 5, Channel.BLE).sentryOn)
         assertEquals(true, base.afterCommand(VehicleCommand.ChargeStart, 5, Channel.BLE).charging)
         assertEquals(false, base.copy(charging = true).afterCommand(VehicleCommand.ChargeStop, 5, Channel.BLE).charging)
+        val limited = base.copy(chargeLimitPct = 50, chargeDoneAtMs = 9_000, chargingAmps = 32)
+            .afterCommand(VehicleCommand.SetChargeLimit(90), 5, Channel.BLE)
+        assertEquals(90, limited.chargeLimitPct)
+        assertEquals(null, limited.chargeDoneAtMs)
+        assertEquals("limit:90", limited.pendingCommand)
+        val amps = base.afterCommand(VehicleCommand.SetChargingAmps(10), 5, Channel.BLE)
+        assertEquals(10, amps.chargingAmps)
+        assertEquals("amps:10", amps.pendingCommand)
+    }
+
+    @Test fun aReadMatchesTheChargeSettingItAlreadyShows() {
+        assertEquals(false, base.reflects(VehicleCommand.SetChargeLimit(80)))
+        assertEquals(true, base.copy(chargeLimitPct = 80).reflects(VehicleCommand.SetChargeLimit(80)))
+        assertEquals(false, base.copy(chargingAmps = 16).reflects(VehicleCommand.SetChargingAmps(10)))
+        assertEquals(true, base.copy(chargingAmps = 10).reflects(VehicleCommand.SetChargingAmps(10)))
     }
 
     @Test fun keepsOtherFieldsAndTheTimeOfTheLastRead() {

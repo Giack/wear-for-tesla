@@ -64,6 +64,13 @@ object BleStatusMapper {
             } else {
                 null
             },
+            // The request is the setting the user changes. charging_amps is only what the car is drawing.
+            chargingAmps = when {
+                charge.hasChargeCurrentRequest() -> charge.chargeCurrentRequest
+                charge.hasChargingAmps() -> charge.chargingAmps
+                else -> null
+            },
+            chargingAmpsMax = if (charge.hasChargeCurrentRequestMax()) charge.chargeCurrentRequestMax else null,
             sentryOn = sentryOn(closures),
             windowsOpen = if (windows.isEmpty()) null else windows.any { it },
             trunkOpen = if (closures.hasDoorOpenTrunkRear()) closures.doorOpenTrunkRear else null,

@@ -86,6 +86,22 @@ class StatusMappingTest {
         assertEquals(null, stopped.chargeDoneAtMs)
     }
 
+    @Test fun chargingCurrentPrefersTheRequestOverTheDraw() {
+        fun charge(build: Vehicle.ChargeState.Builder.() -> Unit): CarServer.Response {
+            val c = Vehicle.ChargeState.newBuilder().apply(build)
+            return CarServer.Response.newBuilder().setVehicleData(Vehicle.VehicleData.newBuilder().setChargeState(c)).build()
+        }
+        val request = BleStatusMapper.fromCarServer(
+            charge { setChargeCurrentRequest(16).setChargeCurrentRequestMax(32).setChargingAmps(15) },
+            nowMs = 0,
+        )!!
+        assertEquals(16, request.chargingAmps)
+        assertEquals(32, request.chargingAmpsMax)
+        val drawOnly = BleStatusMapper.fromCarServer(charge { setChargingAmps(12) }, nowMs = 0)!!
+        assertEquals(12, drawOnly.chargingAmps)
+        assertEquals(null, drawOnly.chargingAmpsMax)
+    }
+
     @Test fun sentryStateMapsFromClosures() {
         fun state(build: Vehicle.ClosuresState.SentryModeState.Builder.() -> Unit) =
             Vehicle.ClosuresState.newBuilder().setSentryModeState(Vehicle.ClosuresState.SentryModeState.newBuilder().apply(build)).build()

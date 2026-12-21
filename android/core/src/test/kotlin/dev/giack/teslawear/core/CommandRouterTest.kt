@@ -32,6 +32,42 @@ class CommandRouterTest {
         assertEquals(RouteOutcome.Done(CommandResult.Ok, Channel.CLOUD), router(ble, cloud).execute(VehicleCommand.Lock))
     }
 
+    @Test fun chargeSettingsGoOverBleWithoutWaking() = runTest {
+        val ble = FakeBle(reachable = true)
+        val cloud = FakeCloud()
+        val router = router(ble, cloud)
+        assertEquals(RouteOutcome.Done(CommandResult.Ok, Channel.BLE), router.execute(VehicleCommand.SetChargeLimit(80)))
+        assertEquals(RouteOutcome.Done(CommandResult.Ok, Channel.BLE), router.execute(VehicleCommand.SetChargingAmps(16)))
+        assertEquals(
+            listOf<VehicleCommand>(VehicleCommand.SetChargeLimit(80), VehicleCommand.SetChargingAmps(16)),
+            ble.runner.executed,
+        )
+        assertTrue(cloud.runner.executed.isEmpty())
+        assertEquals(0, cloud.api.wakes)
+    }
+
+    @Test fun chargeSettingsUseTheCloudWhenTheCarIsNotNear() = runTest {
+        val cloud = FakeCloud().apply { api.states += FleetResult.Ok("online") }
+        val outcome = router(FakeBle(), cloud).execute(VehicleCommand.SetChargingAmps(10))
+        assertEquals(RouteOutcome.Done(CommandResult.Ok, Channel.CLOUD, woke = false), outcome)
+        assertEquals(listOf<VehicleCommand>(VehicleCommand.SetChargingAmps(10)), cloud.runner.executed)
+        assertEquals(0, cloud.api.wakes)
+    }
+
+    @Test fun chargeSettingsWakeASleepingCarOnlyWhenTheCommandIsSent() = runTest {
+        val cloud = FakeCloud().apply {
+            api.states += FleetResult.Ok("asleep")
+            api.states += FleetResult.Ok("asleep")
+            api.states += FleetResult.Ok("online")
+        }
+        val progress = mutableListOf<Progress>()
+        val outcome = router(FakeBle(), cloud).execute(VehicleCommand.SetChargeLimit(90)) { progress += it }
+        assertEquals(RouteOutcome.Done(CommandResult.Ok, Channel.CLOUD, woke = true), outcome)
+        assertEquals(listOf<VehicleCommand>(VehicleCommand.SetChargeLimit(90)), cloud.runner.executed)
+        assertEquals(1, cloud.api.wakes)
+        assertEquals(listOf(Progress.WAKING_CAR), progress)
+    }
+
     @Test fun routerSendsOnlineCloudWithoutWake() = runTest {
         val cloud = FakeCloud().apply { api.states += FleetResult.Ok("online") }
         assertEquals(RouteOutcome.Done(CommandResult.Ok, Channel.CLOUD), router(FakeBle(), cloud).execute(VehicleCommand.ClimateOn))

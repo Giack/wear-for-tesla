@@ -24,6 +24,10 @@ data class Snapshot(
      * An absolute time, so an older reading still points at the same moment. Null when not charging.
      */
     val chargeDoneAtMs: Long? = null,
+    /** Charging current the car is set to request, in amps. Null when it has not reported one. */
+    val chargingAmps: Int? = null,
+    /** Highest charging current the car will accept, in amps, when it reported one. */
+    val chargingAmpsMax: Int? = null,
     /** Sentry mode is armed (any state other than off). Null when the car has not reported it. */
     val sentryOn: Boolean? = null,
     val windowsOpen: Boolean? = null,
@@ -61,6 +65,8 @@ data class Snapshot(
         chargeLimitPct = newer.chargeLimitPct ?: chargeLimitPct,
         // A car that stopped charging has no finish time; one still charging keeps the last estimate.
         chargeDoneAtMs = if (newer.charging == false) null else newer.chargeDoneAtMs ?: chargeDoneAtMs,
+        chargingAmps = newer.chargingAmps ?: chargingAmps,
+        chargingAmpsMax = newer.chargingAmpsMax ?: chargingAmpsMax,
         sentryOn = newer.sentryOn ?: sentryOn,
         windowsOpen = newer.windowsOpen ?: windowsOpen,
         trunkOpen = newer.trunkOpen ?: trunkOpen,
@@ -128,7 +134,9 @@ fun VehicleCommand.stateCode(): String? = when (this) {
     VehicleCommand.ChargeStart -> "charge"
     VehicleCommand.ChargeStop -> "charge-off"
     is VehicleCommand.SetTemp -> "temp:$celsius"
-    else -> null
+    is VehicleCommand.SetChargeLimit -> "limit:$percent"
+    is VehicleCommand.SetChargingAmps -> "amps:$amps"
+    VehicleCommand.WakeVehicle, VehicleCommand.FlashLights, VehicleCommand.Honk, VehicleCommand.UnlatchDriverDoor -> null
 }
 
 private data class Expectation(val matches: (Snapshot) -> Boolean, val apply: (Snapshot) -> Snapshot)
@@ -149,10 +157,26 @@ private fun expectation(code: String): Expectation? = when (code) {
     "sentry-off" -> Expectation({ it.sentryOn == false }, { it.copy(sentryOn = false) })
     "charge" -> Expectation({ it.charging == true }, { it.copy(charging = true) })
     "charge-off" -> Expectation({ it.charging == false }, { it.copy(charging = false) })
-    else -> code.removePrefix("temp:").toFloatOrNull()?.takeIf { code.startsWith("temp:") }?.let { want ->
-        Expectation(
-            { s -> s.setTempC != null && abs(s.setTempC - want) < 0.05f },
-            { it.copy(setTempC = want) },
-        )
+    else -> when {
+        code.startsWith("temp:") -> code.removePrefix("temp:").toFloatOrNull()?.let { want ->
+            Expectation(
+                { s -> s.setTempC != null && abs(s.setTempC - want) < 0.05f },
+                { it.copy(setTempC = want) },
+            )
+        }
+        code.startsWith("limit:") -> code.removePrefix("limit:").toIntOrNull()?.let { want ->
+            // The old finish time was for the previous limit, so it is not shown until a new read.
+            Expectation(
+                { it.chargeLimitPct == want },
+                { it.copy(chargeLimitPct = want, chargeDoneAtMs = null) },
+            )
+        }
+        code.startsWith("amps:") -> code.removePrefix("amps:").toIntOrNull()?.let { want ->
+            Expectation(
+                { it.chargingAmps == want },
+                { it.copy(chargingAmps = want) },
+            )
+        }
+        else -> null
     }
 }

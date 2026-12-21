@@ -37,4 +37,12 @@ class ChargeInfoTest {
         assertEquals(80, older.mergedWith(snap(charging = false)).chargeLimitPct)
         assertEquals(90, older.mergedWith(snap(limit = 90)).chargeLimitPct)
     }
+
+    @Test fun mergeKeepsTheChargingCurrentUntilANewerOneArrives() {
+        val older = snap().copy(chargingAmps = 16, chargingAmpsMax = 32)
+        assertEquals(16, older.mergedWith(snap()).chargingAmps)
+        assertEquals(32, older.mergedWith(snap()).chargingAmpsMax)
+        assertEquals(10, older.mergedWith(snap().copy(chargingAmps = 10)).chargingAmps)
+        assertEquals(48, older.mergedWith(snap().copy(chargingAmpsMax = 48)).chargingAmpsMax)
+    }
 }

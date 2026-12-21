@@ -57,7 +57,8 @@ You can check the new key on the car's screen under **Controls → Locks**.
 </div>
 
 - The home screen shows lock state, doors, trunk, frunk, battery, charge limit and climate whenever the car is within Bluetooth range (a few metres to a few tens of metres).
-- Commands work the same way. Hold the button until the ring fills to confirm. That covers lock, climate, sentry, frunk, trunk, charge port, start and stop charging, windows, lights and horn.
+- Under the battery, **Limit** and **Current** set the charge limit and the charging current. The limit moves from 50% to 100% in steps of 5. The current moves by 1 A, from 5 A up to the maximum the car reports, and never above 48 A. Tapping + or − only changes the number on the watch. Hold the check until the ring fills to send it. Looking at the numbers, or changing them, does not wake the car.
+- Commands work the same way. Hold the button until the ring fills to confirm. That covers lock, climate, sentry, frunk, trunk, charge port, start and stop charging, the charge limit, the charging current, windows, lights and horn.
 - When the car is out of range the app says **"Car out of Bluetooth range"**.
 - **When nearby** arms one command (open frunk, open or close trunk, lock) to be sent with the same BLE key the next time the car is in range. It needs no second pairing. See [When nearby](nearby.md).
 - **Unlatch driver door** is on the same screen and uses the same hold. The Bluetooth key is a driver key, and the car refuses that command for the role, so the button says it needs [Fleet mode](fleet-mode.md). With Fleet mode on, the command goes through the Fleet API.
