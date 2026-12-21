@@ -10,7 +10,7 @@
   var IN_RANGE = 78;
   var SCREENS = ["home", "climate", "nearby"];
   var COACH = {
-    home: "Hold a command until the ring fills. The arrows switch cars.",
+    home: "Drag the car sideways to switch. Hold a command until the ring fills.",
     climate: "Set a target, then hold the fan to turn climate on or off.",
     nearby: "Hold a command to arm it, then move the watch into range. Unlock is offered only while the car is locked."
   };
@@ -155,14 +155,19 @@
     return list;
   }
 
+  function carReel(c) {
+    var slides = cars.map(function (item) {
+      return '<img src="' + esc(item.image) + '" alt="" draggable="false">';
+    }).join("");
+    return '<div class="car-reel" tabindex="0" aria-label="' +
+      esc(c.name + ", " + c.model + ". Drag sideways to switch cars.") + '">' +
+      '<div class="car-track" style="width:' + (cars.length * 100) + '%">' + slides + "</div></div>";
+  }
+
   function renderHome(c) {
-    return '<div class="switcher">' +
-      '<button type="button" data-switch="-1" aria-label="Previous car">‹</button>' +
-      '<p class="car-name"><strong>' + esc(c.name) + "</strong><span>" + esc(c.model) + "</span></p>" +
-      '<button type="button" data-switch="1" aria-label="Next car">›</button>' +
-      "</div>" +
+    return '<p class="car-name"><strong>' + esc(c.name) + "</strong><span>" + esc(c.model) + "</span></p>" +
       '<p class="status"' + (c.locked ? "" : ' data-unlocked="true"') + ">" + (c.locked ? "Locked" : "Unlocked") + "</p>" +
-      '<div class="car-slot"><img src="' + esc(c.image) + '" alt="Project-owned ' + esc(c.model) + ' render, ' + esc(c.name.toLowerCase()) + '"></div>' +
+      carReel(c) +
       '<p class="readout"><span class="pct">' + c.battery + '%</span><span class="range">' + c.rangeKm + " km</span></p>" +
       '<div class="bar" style="--pct:' + c.battery + ";--limit:" + c.limit + '"><span class="bar-fill"></span><span class="bar-limit"></span></div>' +
       '<p class="closures">' + esc(closureLine(c)) + "</p>" +
@@ -217,6 +222,8 @@
     face.classList.toggle("face-center", ui.screen === "nearby");
     var fan = face.querySelector('[data-cmd="climate"] .icon');
     if (fan && c.climateOn) fan.classList.add("spin");
+    var track = face.querySelector(".car-track");
+    if (track) track.style.transform = "translateX(" + (-ui.car * (100 / cars.length)) + "%)";
   }
 
   function paint() {
@@ -226,6 +233,8 @@
     });
     coach.textContent = COACH[ui.screen];
     prox.hidden = ui.screen !== "nearby";
+    var product = root.closest(".product");
+    if (product) product.style.setProperty("--glow", car().glow);
     if (stage) stage.style.setProperty("--glow", car().glow);
     renderFace();
     syncDistance();
@@ -251,9 +260,10 @@
     paint();
   }
 
-  function switchCar(step) {
+  function switchCarTo(index) {
+    if (index === ui.car || index < 0 || index >= cars.length) return;
     cancelHold();
-    ui.car = (ui.car + step + cars.length) % cars.length;
+    ui.car = index;
     ui.armed = null;
     ui.distance = 12;
     distanceInput.value = "12";
@@ -429,8 +439,6 @@
   });
 
   face.addEventListener("click", function (event) {
-    var step = event.target.closest("[data-switch]");
-    if (step) { switchCar(Number(step.dataset.switch)); return; }
     var temp = event.target.closest("[data-temp]");
     if (temp) { adjustTemp(Number(temp.dataset.temp)); return; }
     if (event.target.closest("[data-cancel]")) {
@@ -445,9 +453,103 @@
     if (tab) setScreen(tab.dataset.screen);
   });
 
+  var drag = null;
+  var settleToken = 0;
+
+  function motionOk() {
+    return !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function placeTrack(track, index, px) {
+    var shift = -index * (100 / cars.length);
+    track.style.transform = "translateX(calc(" + shift + "% + " + px + "px))";
+  }
+
+  function finishDrag() {
+    if (!drag) return;
+    var dx = drag.dx;
+    var width = drag.width;
+    var track = drag.track;
+    var moved = drag.locked;
+    drag = null;
+    if (!moved || !track) return;
+    var threshold = Math.min(72, width * 0.22);
+    var next = ui.car;
+    if (dx <= -threshold && ui.car < cars.length - 1) next = ui.car + 1;
+    else if (dx >= threshold && ui.car > 0) next = ui.car - 1;
+    if (!motionOk()) {
+      switchCarTo(next);
+      return;
+    }
+    var token = ++settleToken;
+    track.classList.add("is-settling");
+    placeTrack(track, next, 0);
+    function done() {
+      if (token !== settleToken) return;
+      settleToken += 1;
+      switchCarTo(next);
+    }
+    track.addEventListener("transitionend", function onEnd(event) {
+      if (event.target !== track) return;
+      track.removeEventListener("transitionend", onEnd);
+      done();
+    });
+    window.setTimeout(done, 320);
+  }
+
+  face.addEventListener("pointerdown", function (event) {
+    var reel = event.target.closest(".car-reel");
+    if (!reel || event.button > 0) return;
+    settleToken += 1;
+    drag = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      dx: 0,
+      locked: false,
+      width: reel.clientWidth,
+      reel: reel,
+      track: reel.querySelector(".car-track")
+    };
+  });
+
+  face.addEventListener("pointermove", function (event) {
+    if (!drag || event.pointerId !== drag.id || !drag.track) return;
+    var dx = event.clientX - drag.x;
+    var dy = event.clientY - drag.y;
+    if (!drag.locked) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (Math.abs(dy) > Math.abs(dx)) {
+        drag = null;
+        return;
+      }
+      drag.locked = true;
+      drag.track.classList.remove("is-settling");
+      drag.reel.setPointerCapture(event.pointerId);
+    }
+    var pull = dx;
+    if ((ui.car === 0 && pull > 0) || (ui.car === cars.length - 1 && pull < 0)) pull *= 0.32;
+    drag.dx = pull;
+    placeTrack(drag.track, ui.car, pull);
+    event.preventDefault();
+  });
+
+  face.addEventListener("pointerup", finishDrag);
+  face.addEventListener("pointercancel", finishDrag);
+  face.addEventListener("dragstart", function (event) {
+    if (event.target.closest(".car-reel")) event.preventDefault();
+  });
+
+  face.addEventListener("keydown", function (event) {
+    if (!event.target.closest(".car-reel")) return;
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+    event.preventDefault();
+    switchCarTo(ui.car + (event.key === "ArrowRight" ? 1 : -1));
+  });
+
   var swipe = null;
   screenEl.addEventListener("pointerdown", function (event) {
-    if (event.target.closest("button")) return;
+    if (event.target.closest("button") || event.target.closest(".car-reel")) return;
     swipe = { x: event.clientX, y: event.clientY };
   });
   screenEl.addEventListener("pointerup", function (event) {
