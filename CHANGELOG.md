@@ -4,6 +4,12 @@ Notes written by hand for changes that need more than a pull request title: what
 
 A section heading is exactly the tag (`## v0.8.0`), so the workflow can find it.
 
+## v0.15.1
+
+### Changed
+
+- **Charge controls appear only while charging.** The charge limit and charging current controls under the battery are now hidden when the car is not charging, keeping Refresh and the main actions prominent on Home.
+
 ## v0.15.0
 
 ### Upgrading

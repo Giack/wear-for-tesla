@@ -215,18 +215,20 @@ internal fun HomeContent(
             ui.chargeLine?.let { line ->
                 item { Text(line.string(), fontSize = 11.sp, color = TeslaColors.Muted, textAlign = TextAlign.Center, maxLines = 1) }
             }
-            item {
-                ChargeControls(
-                    limitPct = s?.chargeLimitPct,
-                    pendingLimit = ui.pendingChargeLimit,
-                    amps = s?.chargingAmps,
-                    pendingAmps = ui.pendingChargingAmps,
-                    busy = ui.busy,
-                    onAdjustLimit = onAdjustChargeLimit,
-                    onAdjustAmps = onAdjustChargingAmps,
-                    onConfirmLimit = onConfirmChargeLimit,
-                    onConfirmAmps = onConfirmChargingAmps,
-                )
+            if (ui.showChargeControls) {
+                item {
+                    ChargeControls(
+                        limitPct = s?.chargeLimitPct,
+                        pendingLimit = ui.pendingChargeLimit,
+                        amps = s?.chargingAmps,
+                        pendingAmps = ui.pendingChargingAmps,
+                        busy = ui.busy,
+                        onAdjustLimit = onAdjustChargeLimit,
+                        onAdjustAmps = onAdjustChargingAmps,
+                        onConfirmLimit = onConfirmChargeLimit,
+                        onConfirmAmps = onConfirmChargingAmps,
+                    )
+                }
             }
             item {
                 // One fixed-height slot for progress and errors, else the refresh button: a message
@@ -448,8 +450,9 @@ private fun ClimateSection(
 }
 
 /**
- * Charge limit and charging current under the battery. + and − only change the number.
- * The check is a hold: the car is commanded, and woken if it is asleep, only after that hold.
+ * Charge limit and charging current, shown under the battery only while the car is charging.
+ * + and − only change the number. The check is a hold: the car is commanded, and woken if it is
+ * asleep, only after that hold.
  */
 @Composable
 internal fun ChargeControls(

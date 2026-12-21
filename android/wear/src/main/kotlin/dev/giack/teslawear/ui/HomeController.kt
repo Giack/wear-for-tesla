@@ -44,6 +44,8 @@ data class HomeUi(
     val pendingChargeLimit: Int? = null,
     /** Charging current the user has dialled in and not confirmed. Null when it matches the car. */
     val pendingChargingAmps: Int? = null,
+    /** Limit and current controls are shown only while the car is charging. */
+    val showChargeControls: Boolean = false,
     val authRequired: Boolean = false,
     /** False in Bluetooth mode, where a role-limited command has to say that it needs Fleet mode. */
     val fleetMode: Boolean = false,
@@ -120,7 +122,7 @@ class HomeController(
      * and a sleeping car is not woken, until [confirmChargeLimit].
      */
     fun adjustChargeLimit(deltaSteps: Int) {
-        if (deltaSteps == 0 || _ui.value.busy) return
+        if (!_ui.value.showChargeControls || deltaSteps == 0 || _ui.value.busy) return
         val known = _ui.value.snapshot?.chargeLimitPct
         val base = _ui.value.pendingChargeLimit ?: known ?: ChargeAdjust.DEFAULT_PERCENT
         val next = ChargeAdjust.stepPercent(base, deltaSteps)
@@ -132,7 +134,7 @@ class HomeController(
      * Changes the number on screen only, until [confirmChargingAmps].
      */
     fun adjustChargingAmps(deltaSteps: Int) {
-        if (deltaSteps == 0 || _ui.value.busy) return
+        if (!_ui.value.showChargeControls || deltaSteps == 0 || _ui.value.busy) return
         val known = _ui.value.snapshot?.chargingAmps
         val max = _ui.value.snapshot?.chargingAmpsMax
         val base = _ui.value.pendingChargingAmps ?: known ?: ChargeAdjust.DEFAULT_AMPS
@@ -142,6 +144,7 @@ class HomeController(
 
     /** Sends the dialled-in charge limit. Does nothing when the user has not changed it. */
     suspend fun confirmChargeLimit() {
+        if (!_ui.value.showChargeControls) return
         val pending = _ui.value.pendingChargeLimit ?: return
         if (_ui.value.busy) return
         run(VehicleCommand.SetChargeLimit(ChargeAdjust.clampPercent(pending)))
@@ -149,6 +152,7 @@ class HomeController(
 
     /** Sends the dialled-in charging current. Does nothing when the user has not changed it. */
     suspend fun confirmChargingAmps() {
+        if (!_ui.value.showChargeControls) return
         val pending = _ui.value.pendingChargingAmps ?: return
         if (_ui.value.busy) return
         val max = _ui.value.snapshot?.chargingAmpsMax
@@ -207,10 +211,14 @@ class HomeController(
 
     private fun show(s: Snapshot?) {
         val u = usage()
+        val charging = s?.charging == true
         _ui.value = _ui.value.copy(
             snapshot = s,
             statusLine = statusLine(s),
             chargeLine = chargeText(s?.chargeInfo(nowMs())),
+            showChargeControls = charging,
+            pendingChargeLimit = if (charging) _ui.value.pendingChargeLimit else null,
+            pendingChargingAmps = if (charging) _ui.value.pendingChargingAmps else null,
             updated = s?.let {
                 val age = ageText(Age.of(it.updatedAtMs, nowMs()))
                 text(if (it.asleep == true) R.string.home_asleep else R.string.home_updated, age)
