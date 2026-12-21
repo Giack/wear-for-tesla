@@ -262,7 +262,7 @@ class HomeControllerTest {
 
     @Test fun openingAndAdjustingChargeDoesNotSendOrWake() = runTest {
         val rec = Rec()
-        val stored = snap.copy(chargeLimitPct = 80, chargingAmps = 16, chargingAmpsMax = 32)
+        val stored = snap.copy(charging = true, chargeLimitPct = 80, chargingAmps = 16, chargingAmpsMax = 32)
         val c = controller(rec, stored = stored)
         c.open()
         c.adjustChargeLimit(+1)
@@ -279,9 +279,10 @@ class HomeControllerTest {
         val rec = Rec()
         val messages = mutableListOf<UiText?>()
         lateinit var c: HomeController
+        val charging = snap.copy(charging = true, chargeLimitPct = 80)
         c = HomeController(
-            refresh = { snap.copy(chargeLimitPct = 80) },
-            snapshot = { snap.copy(chargeLimitPct = 80) },
+            refresh = { charging },
+            snapshot = { charging },
             execute = { cmd, _ -> rec.sent += cmd; messages += c.ui.value.message; RouteOutcome.Done(CommandResult.Ok, Channel.BLE) },
             usage = { null }, scope = this, nowMs = { now },
         )
@@ -298,9 +299,10 @@ class HomeControllerTest {
         val rec = Rec()
         val messages = mutableListOf<UiText?>()
         lateinit var c: HomeController
+        val charging = snap.copy(charging = true, chargingAmps = 16, chargingAmpsMax = 32)
         c = HomeController(
-            refresh = { snap.copy(chargingAmps = 16, chargingAmpsMax = 32) },
-            snapshot = { snap.copy(chargingAmps = 16, chargingAmpsMax = 32) },
+            refresh = { charging },
+            snapshot = { charging },
             execute = { cmd, _ -> rec.sent += cmd; messages += c.ui.value.message; RouteOutcome.Done(CommandResult.Ok, Channel.BLE) },
             usage = { null }, scope = this, nowMs = { now },
         )
@@ -313,17 +315,17 @@ class HomeControllerTest {
     }
 
     @Test fun chargeLimitStepsClampAndAReturnToTheCarClearsTheChange() = runTest {
-        val low = controller(stored = snap.copy(chargeLimitPct = 50))
+        val low = controller(stored = snap.copy(charging = true, chargeLimitPct = 50))
         low.open()
         low.adjustChargeLimit(-1)
         assertEquals(null, low.ui.value.pendingChargeLimit)
-        val high = controller(stored = snap.copy(chargeLimitPct = 95))
+        val high = controller(stored = snap.copy(charging = true, chargeLimitPct = 95))
         high.open()
         high.adjustChargeLimit(+1)
         assertEquals(100, high.ui.value.pendingChargeLimit)
         high.adjustChargeLimit(+1)
         assertEquals(100, high.ui.value.pendingChargeLimit)
-        val back = controller(stored = snap.copy(chargeLimitPct = 80))
+        val back = controller(stored = snap.copy(charging = true, chargeLimitPct = 80))
         back.open()
         back.adjustChargeLimit(+1)
         back.adjustChargeLimit(-1)
@@ -331,22 +333,22 @@ class HomeControllerTest {
     }
 
     @Test fun chargingCurrentClampsToTheCarsMaximumAndTheFloor() = runTest {
-        val top = controller(stored = snap.copy(chargingAmps = 32, chargingAmpsMax = 32))
+        val top = controller(stored = snap.copy(charging = true, chargingAmps = 32, chargingAmpsMax = 32))
         top.open()
         top.adjustChargingAmps(+1)
         assertEquals(null, top.ui.value.pendingChargingAmps)
-        val floor = controller(stored = snap.copy(chargingAmps = 5, chargingAmpsMax = 32))
+        val floor = controller(stored = snap.copy(charging = true, chargingAmps = 5, chargingAmpsMax = 32))
         floor.open()
         floor.adjustChargingAmps(-1)
         assertEquals(null, floor.ui.value.pendingChargingAmps)
-        val reported = controller(stored = snap.copy(chargingAmps = 1, chargingAmpsMax = 32))
+        val reported = controller(stored = snap.copy(charging = true, chargingAmps = 1, chargingAmpsMax = 32))
         reported.open()
         reported.adjustChargingAmps(+1)
         assertEquals(6, reported.ui.value.pendingChargingAmps)
     }
 
     @Test fun unknownChargeValuesStepFromASafeDraft() = runTest {
-        val c = controller()
+        val c = controller(stored = snap.copy(charging = true))
         c.open()
         c.adjustChargeLimit(+1)
         assertEquals(85, c.ui.value.pendingChargeLimit)
@@ -355,9 +357,10 @@ class HomeControllerTest {
     }
 
     @Test fun aFailedChargeChangeStaysPending() = runTest {
+        val charging = snap.copy(charging = true, chargeLimitPct = 80)
         val c = HomeController(
-            refresh = { snap.copy(chargeLimitPct = 80) },
-            snapshot = { snap.copy(chargeLimitPct = 80) },
+            refresh = { charging },
+            snapshot = { charging },
             execute = { _, _ -> RouteOutcome.OutOfRange },
             usage = { null }, scope = this, nowMs = { now },
         )
@@ -372,9 +375,10 @@ class HomeControllerTest {
     @Test fun confirmWhileBusyDoesNotSendTheChargeLimitTwice() = runTest {
         val sent = mutableListOf<VehicleCommand>()
         lateinit var c: HomeController
+        val charging = snap.copy(charging = true, chargeLimitPct = 80)
         c = HomeController(
-            refresh = { snap.copy(chargeLimitPct = 80) },
-            snapshot = { snap.copy(chargeLimitPct = 80) },
+            refresh = { charging },
+            snapshot = { charging },
             execute = { cmd, _ ->
                 sent += cmd
                 c.confirmChargeLimit()
@@ -386,6 +390,50 @@ class HomeControllerTest {
         c.adjustChargeLimit(+1)
         c.confirmChargeLimit()
         assertEquals(listOf<VehicleCommand>(VehicleCommand.SetChargeLimit(85)), sent)
+    }
+
+    @Test fun chargeControlsShowOnlyWhileCharging() = runTest {
+        val idle = controller(stored = snap.copy(charging = false, chargeLimitPct = 80, chargingAmps = 16))
+        idle.open()
+        assertFalse(idle.ui.value.showChargeControls)
+        idle.adjustChargeLimit(+1)
+        idle.adjustChargingAmps(-1)
+        assertEquals(null, idle.ui.value.pendingChargeLimit)
+        assertEquals(null, idle.ui.value.pendingChargingAmps)
+
+        val unknown = controller(stored = snap.copy(charging = null, chargeLimitPct = 80, chargingAmps = 16))
+        unknown.open()
+        assertFalse(unknown.ui.value.showChargeControls)
+        unknown.adjustChargeLimit(+1)
+        unknown.adjustChargingAmps(-1)
+        assertEquals(null, unknown.ui.value.pendingChargeLimit)
+        assertEquals(null, unknown.ui.value.pendingChargingAmps)
+
+        val charging = controller(stored = snap.copy(charging = true, chargeLimitPct = 80, chargingAmps = 16))
+        charging.open()
+        assertTrue(charging.ui.value.showChargeControls)
+    }
+
+    @Test fun pendingChargeDraftsClearWhenChargingStops() = runTest {
+        var current = snap.copy(charging = true, chargeLimitPct = 80, chargingAmps = 16, chargingAmpsMax = 32)
+        val c = HomeController(
+            refresh = { current },
+            snapshot = { current },
+            execute = { _, _ -> RouteOutcome.Done(CommandResult.Ok, Channel.BLE) },
+            usage = { null }, scope = this, nowMs = { now },
+        )
+        c.open()
+        c.adjustChargeLimit(+1)
+        c.adjustChargingAmps(-2)
+        assertTrue(c.ui.value.showChargeControls)
+        assertEquals(85, c.ui.value.pendingChargeLimit)
+        assertEquals(14, c.ui.value.pendingChargingAmps)
+
+        current = current.copy(charging = false, updatedAtMs = now + 1_000)
+        c.refreshNow()
+        assertFalse(c.ui.value.showChargeControls)
+        assertEquals(null, c.ui.value.pendingChargeLimit)
+        assertEquals(null, c.ui.value.pendingChargingAmps)
     }
 
     @Test fun aConfirmedLimitIsShownBeforeTheReadReturns() = runTest {

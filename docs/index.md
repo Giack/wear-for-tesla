@@ -12,7 +12,7 @@ Wear for Tesla shows a car's state and sends commands from a Wear OS watch. Blue
 
 The homepage demo is a simulated car. Hold a command until the ring fills: lock, frunk, trunk and the charge port. Switch between two cars, set the climate, and arm a command for when the car is nearby, including unlock while that car is locked.
 
-Under the battery, the watch sets the charge limit and the charging current. The limit runs from 50% to 100% in steps of 5. The current runs from 5 A up to the maximum the car reports, and never above 48 A. Tapping + or − only changes the number. Hold the check to send it. Looking at the battery, or changing the number, does not wake the car.
+While the car is charging, the watch shows controls under the battery to set the charge limit and the charging current. The limit runs from 50% to 100% in steps of 5. The current runs from 5 A up to the maximum the car reports, and never above 48 A. Tapping + or − only changes the number. Hold the check to send it. Looking at the battery, or changing the number, does not wake the car.
 
 [Download the latest APK](https://github.com/Giack/wear-for-tesla/releases/latest) · [Source on GitHub](https://github.com/Giack/wear-for-tesla)
 
