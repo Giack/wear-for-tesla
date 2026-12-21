@@ -77,7 +77,7 @@ cd android
 
 CI runs `./gradlew test :wear:lintPublicRelease :wear:assemblePublicRelease`.
 
-The site is [MkDocs Material](https://squidfunk.github.io/mkdocs-material/), built from `docs/`:
+The site is [MkDocs Material](https://squidfunk.github.io/mkdocs-material/), built from `docs/`. Guide pages use the Material theme. The homepage is a custom template (`overrides/partials/landing.html`) with a vanilla-JS watch demo (`docs/javascripts/watch.js`):
 
 ```sh
 pip install -r requirements-site.txt
