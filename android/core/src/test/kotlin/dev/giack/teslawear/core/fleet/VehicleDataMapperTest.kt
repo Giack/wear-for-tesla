@@ -89,6 +89,22 @@ class VehicleDataMapperTest {
         cases.forEach { (tesla, generic) -> assertEquals(generic, VehicleDataMapper.genericPaint(tesla), tesla) }
     }
 
+    @Test fun driveStateMapsTheParkedFix() {
+        val json = fixture("vehicle_data_online.json").replace(
+            "\"vehicle_state\":",
+            "\"drive_state\":{\"latitude\":45.4642,\"longitude\":9.19,\"heading\":12},\"vehicle_state\":",
+        )
+        val s = VehicleDataMapper.map(json, nowMs = 0)
+        assertEquals(45.4642, s.latitude)
+        assertEquals(9.19, s.longitude)
+    }
+
+    @Test fun aReadWithoutDriveStateLeavesTheFixUnknown() {
+        val s = VehicleDataMapper.map(fixture("vehicle_data_online.json"), nowMs = 0)
+        assertEquals(null, s.latitude)
+        assertEquals(null, s.longitude)
+    }
+
     @Test fun unsupportedModelsLeaveTheProfileAlone() {
         val json = fixture("vehicle_data_config.json").replace("\"modely\"", "\"models\"")
         assertEquals(null, VehicleDataMapper.map(json, nowMs = 0).carConfig)

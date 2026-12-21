@@ -15,8 +15,8 @@ class ComplicationPolicyTest {
         val permissions = Regex("""uses-permission android:name="android\.permission\.([^"]+)"""")
             .findAll(xml).map { it.groupValues[1] }.toList()
         assertEquals(
-            // The last one is the nearby command's (approved 2026-11-30), not the complications'.
-            listOf("INTERNET", "BLUETOOTH_SCAN", "ACCESS_FINE_LOCATION", "BLUETOOTH_CONNECT", "POST_NOTIFICATIONS"),
+            // COARSE is Find my car (approved 2026-12-21). POST_NOTIFICATIONS is the nearby command's (2026-11-30).
+            listOf("INTERNET", "BLUETOOTH_SCAN", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "BLUETOOTH_CONNECT", "POST_NOTIFICATIONS"),
             permissions,
         )
         val providers = listOf(

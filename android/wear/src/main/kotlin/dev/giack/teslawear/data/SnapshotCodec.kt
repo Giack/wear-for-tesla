@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
@@ -32,6 +33,8 @@ object SnapshotCodec {
         s.windowsOpen?.let { put("windows", JsonPrimitive(it)) }
         s.trunkOpen?.let { put("trunk", JsonPrimitive(it)) }
         s.frunkOpen?.let { put("frunk", JsonPrimitive(it)) }
+        s.latitude?.let { put("lat", JsonPrimitive(it)) }
+        s.longitude?.let { put("lon", JsonPrimitive(it)) }
         s.asleep?.let { put("asleep", JsonPrimitive(it)) }
         put("at", JsonPrimitive(s.updatedAtMs))
         s.checkedAtMs?.let { put("checked", JsonPrimitive(it)) }
@@ -49,7 +52,9 @@ object SnapshotCodec {
             chargeLimitPct = o.int("limit"), chargeDoneAtMs = o["done"]?.jsonPrimitive?.longOrNull,
             chargingAmps = o.int("amps"), chargingAmpsMax = o.int("ampsMax"),
             windowsOpen = o.bool("windows"),
-            trunkOpen = o.bool("trunk"), frunkOpen = o.bool("frunk"), asleep = o.bool("asleep"), updatedAtMs = o.getValue("at").jsonPrimitive.long,
+            trunkOpen = o.bool("trunk"), frunkOpen = o.bool("frunk"),
+            latitude = o.dbl("lat"), longitude = o.dbl("lon"),
+            asleep = o.bool("asleep"), updatedAtMs = o.getValue("at").jsonPrimitive.long,
             checkedAtMs = o["checked"]?.jsonPrimitive?.longOrNull,
             actedAtMs = o["acted"]?.jsonPrimitive?.longOrNull,
             pendingCommand = o["pending"]?.jsonPrimitive?.content,
@@ -58,6 +63,7 @@ object SnapshotCodec {
     }.getOrNull()
 
     private fun JsonObject.int(k: String) = this[k]?.jsonPrimitive?.intOrNull
+    private fun JsonObject.dbl(k: String) = this[k]?.jsonPrimitive?.doubleOrNull
     private fun JsonObject.float(k: String) = this[k]?.jsonPrimitive?.floatOrNull
     private fun JsonObject.bool(k: String) = this[k]?.jsonPrimitive?.booleanOrNull
 }

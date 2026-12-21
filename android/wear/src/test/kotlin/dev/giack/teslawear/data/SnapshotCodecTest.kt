@@ -11,7 +11,8 @@ class SnapshotCodecTest {
         val s = Snapshot(
             batteryPct = 78, rangeKm = 312, locked = true, climateOn = false, insideTempC = 19.5f, setTempC = 21.5f,
             chargePortOpen = false, charging = true, chargeLimitPct = 80, chargeDoneAtMs = 1_792_240_000_000L,
-            chargingAmps = 16, chargingAmpsMax = 32, sentryOn = true, windowsOpen = false, trunkOpen = true, frunkOpen = true, asleep = true,
+            chargingAmps = 16, chargingAmpsMax = 32, sentryOn = true, windowsOpen = false, trunkOpen = true, frunkOpen = true,
+            latitude = 45.4642, longitude = 9.19, asleep = true,
             updatedAtMs = 1_792_238_400_000L, checkedAtMs = 1_792_238_500_000L, actedAtMs = 1_792_238_600_000L, pendingCommand = "unlock",
             channel = Channel.BLE,
         )

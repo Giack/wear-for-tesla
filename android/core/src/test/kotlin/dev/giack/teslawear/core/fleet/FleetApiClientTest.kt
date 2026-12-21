@@ -79,7 +79,7 @@ class FleetApiClientTest {
         assertIs<FleetResult.Ok<*>>(result)
         val req = server.takeRequest()
         assertEquals("Bearer access-1", req.getHeader("Authorization"))
-        assertEquals("/api/1/vehicles/$vin/vehicle_data?endpoints=charge_state%3Bclimate_state%3Bvehicle_state%3Bvehicle_config", req.path)
+        assertEquals("/api/1/vehicles/$vin/vehicle_data?endpoints=charge_state%3Bclimate_state%3Bvehicle_state%3Bvehicle_config%3Bdrive_state", req.path)
         assertEquals(1, meter.counts().data)
     }
 

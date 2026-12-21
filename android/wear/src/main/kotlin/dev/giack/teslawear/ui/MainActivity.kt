@@ -23,6 +23,7 @@ import dev.giack.teslawear.ui.theme.TeslaTheme
 class MainActivity : ComponentActivity() {
     private val setup: SetupViewModel by viewModels()
     private val home: HomeViewModel by viewModels()
+    private val findCar: FindCarViewModel by viewModels()
     private val onboarding: OnboardingViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -33,11 +34,13 @@ class MainActivity : ComponentActivity() {
                 AppScaffold {
                     val setupUi by setup.ui.collectAsState()
                     val homeUi by home.controller.ui.collectAsState()
+                    val findUi by findCar.controller.ui.collectAsState()
                     val onboardingUi by onboarding.ui.collectAsState()
                     var showSetup by remember { mutableStateOf(false) }
                     var showAbout by remember { mutableStateOf(false) }
                     var showTile by remember { mutableStateOf(false) }
                     var showCars by remember { mutableStateOf(false) }
+                    var showFindCar by remember { mutableStateOf(false) }
                     val onboarded = onboardingUi.step == OnboardingStep.DONE
                     // onResume opens Home on every launch; this covers only onboarding finishing on screen.
                     var wasOnboarded by remember { mutableStateOf(onboarded) }
@@ -57,6 +60,9 @@ class MainActivity : ComponentActivity() {
                     BackHandler(enabled = showCars || setupUi.needsCarChoice) {
                         if (!setupUi.needsCarChoice) showCars = false
                     }
+                    BackHandler(
+                        enabled = showFindCar && !showSetup && !showAbout && !showTile && !showCars && !setupUi.needsCarChoice,
+                    ) { showFindCar = false }
                     when {
                         showCars || setupUi.needsCarChoice -> CarSelectScreen(onSelected = {
                             setup.reload()
@@ -68,19 +74,25 @@ class MainActivity : ComponentActivity() {
                         showTile -> TileCommandsScreen()
                         showAbout -> AboutScreen()
                         // Fleet mode needs the Tesla login before Home can read anything remotely.
-                        showSetup || (setupUi.fleet && !setupUi.loggedIn) || homeUi.authRequired -> SetupScreen(
+                        showSetup || (setupUi.fleet && !setupUi.loggedIn) || homeUi.authRequired || findUi.authRequired -> SetupScreen(
                             setup,
                             onCarRemoved = {
                                 showSetup = false
                                 showTile = false
                                 showCars = false
+                                showFindCar = false
                                 onboarding.reload()
                             },
                             onOpenAbout = { showAbout = true },
                             onOpenTile = { showTile = true },
                             onOpenCars = { showCars = true },
                         )
-                        else -> HomeScreen(home, onOpenSetup = { showSetup = true })
+                        showFindCar -> FindCarScreen(findCar)
+                        else -> HomeScreen(
+                            home,
+                            onOpenSetup = { showSetup = true },
+                            onOpenFindCar = { showFindCar = true },
+                        )
                     }
                 }
             }

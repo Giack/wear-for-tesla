@@ -87,6 +87,7 @@ class HomeScreenshotTest : RoundDeviceScreenshotTest() {
                         onConfirmChargeLimit = {},
                         onConfirmChargingAmps = {},
                         onCancelNearby = {},
+                        onOpenFindCar = {},
                         now = SCREENSHOT_NOW_MS,
                     )
                 }

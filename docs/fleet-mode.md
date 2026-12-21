@@ -10,13 +10,14 @@ Set up [Bluetooth mode](bluetooth-mode.md) first: Fleet mode adds to it, it does
 - Unlatching the driver door always uses the Fleet API, even next to the car. The Bluetooth key has the driver role, and the car answers `MESSAGEFAULT_ERROR_INSUFFICIENT_PRIVILEGES` for that command. With Fleet mode off, the watch says the command needs Fleet mode.
 - The app learns the car's real model, paint and wheels, replacing what you picked.
 - The app finds your Fleet API region (North America, Europe, …) after you sign in.
-- The app wakes a sleeping car **only to run a command you confirmed**, never just to read its state. See [A sleeping car](#a-sleeping-car).
+- The app wakes a sleeping car **only to run a command you confirmed**, or when you tap **Refresh**. Opening a screen never wakes it just to read. See [A sleeping car](#a-sleeping-car).
+- **Find my car** shows an arrow and the distance to the parked car from the last known position. Opening it does not wake the car. See [Find my car](#find-my-car).
 - Your usage is counted against a [monthly budget](budget.md).
 - Every car on the account can be the one the watch drives. See [More than one car](multiple-cars.md). Switching cars does not wake any of them.
 
 ## A sleeping car
 
-A confirmed command is the only thing that wakes the car. Tesla will not run a command while the vehicle's `state` is `asleep` or `offline`. Those calls come back as HTTP **408** (`vehicle unavailable`), and after a wake the car can take **10–60 seconds** to come online. Checking `state` on `GET /api/1/vehicles/{vin}` before the command, and treating a 408 as "not online yet", is what Tesla asks for in [Best practices](https://developer.tesla.com/docs/fleet-api/getting-started/best-practices) and [Conventions](https://developer.tesla.com/docs/fleet-api/getting-started/conventions). `POST /api/1/vehicles/{vin}/wake_up` is the Fleet API wake ([Vehicle endpoints](https://developer.tesla.com/docs/fleet-api/endpoints/vehicle-endpoints)).
+A confirmed command, or **Refresh** when you ask for a new reading, is what wakes the car. Opening a screen does not. Tesla will not run a command while the vehicle's `state` is `asleep` or `offline`. Those calls come back as HTTP **408** (`vehicle unavailable`), and after a wake the car can take **10–60 seconds** to come online. Checking `state` on `GET /api/1/vehicles/{vin}` before the command, and treating a 408 as "not online yet", is what Tesla asks for in [Best practices](https://developer.tesla.com/docs/fleet-api/getting-started/best-practices) and [Conventions](https://developer.tesla.com/docs/fleet-api/getting-started/conventions). `POST /api/1/vehicles/{vin}/wake_up` is the Fleet API wake ([Vehicle endpoints](https://developer.tesla.com/docs/fleet-api/endpoints/vehicle-endpoints)).
 
 The watch does it in this order:
 
@@ -35,6 +36,18 @@ A client-side timeout is different from a 408: the command may already have reac
 ## Why your own Developer app?
 
 The project does not run a shared Developer app. With a shared app the maintainer would pay everyone's Fleet API usage, host everyone's key and stand between strangers and their cars. With your own, the access is yours alone and you can revoke it at any time.
+
+## Find my car
+
+**Find my car** is on the home screen, above Settings. In Fleet mode it draws an arrow toward the parked car and the distance, for example **120 m** or **1.4 km**. The arrow uses the watch's compass. The distance uses the watch's GPS and the car's coordinates from the last Fleet state read (`drive_state` on the same `vehicle_data` call the app already makes). That is one state read, not a second call.
+
+Opening the screen does not call the Fleet API and does not wake the car. It uses the position already stored. If that position is missing, the screen says so. **Refresh** there is the same **Refresh** as on the home screen: you asked for a new reading, and a sleeping car may be woken for it. Nothing else on the screen does that.
+
+Bluetooth mode has no car coordinates. The screen says Fleet mode is required and does not wake the car.
+
+The watch asks for location permission when you open the screen, and only then. If you refuse, or the watch has no GPS or no compass, the screen says what is missing. The watch's position and heading stay on the watch: they are not stored with the car's state and they are not sent to Tesla or to anyone else. Listeners stop when you leave the screen. See [Privacy](privacy.md).
+
+Hold the watch so the 12 o'clock mark points the way you are facing. The arrow then turns toward the car.
 
 ## What you need
 

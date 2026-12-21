@@ -4,6 +4,16 @@ Notes written by hand for changes that need more than a pull request title: what
 
 A section heading is exactly the tag (`## v0.8.0`), so the workflow can find it.
 
+## v0.15.0
+
+### Upgrading
+
+- Nothing to do. Install the new APK over the old one. **Find my car** uses the car's position from the next Fleet reading. Until then the screen says the location is not on the watch yet. **Refresh** is what asks for it, and that is the only way this screen wakes the car.
+
+### Added
+
+- **Find my car.** In Fleet mode, a compass on the watch shows an arrow and the distance to the parked car (for example 120 m or 1.4 km). It uses the watch's GPS and compass only while that screen is open, and the car's coordinates from the last Fleet state read. Opening it does not wake the car and does not send your position anywhere. Bluetooth mode, a missing car location, a denied location permission, and a watch with no GPS or compass each get their own message. The new permission is coarse location, requested on that screen. There is no background location.
+
 ## v0.14.0
 
 ### Upgrading

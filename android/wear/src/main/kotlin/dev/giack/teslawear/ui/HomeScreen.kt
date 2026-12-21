@@ -135,7 +135,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 }
 
 @Composable
-fun HomeScreen(vm: HomeViewModel, onOpenSetup: () -> Unit) {
+fun HomeScreen(vm: HomeViewModel, onOpenSetup: () -> Unit, onOpenFindCar: () -> Unit) {
     val ui by vm.controller.ui.collectAsState()
     val frames by vm.frames.collectAsState()
     HomeContent(
@@ -153,6 +153,7 @@ fun HomeScreen(vm: HomeViewModel, onOpenSetup: () -> Unit) {
         onConfirmChargeLimit = vm::confirmChargeLimit,
         onConfirmChargingAmps = vm::confirmChargingAmps,
         onCancelNearby = { vm.cancelNearby() },
+        onOpenFindCar = onOpenFindCar,
     )
 }
 
@@ -176,6 +177,7 @@ internal fun HomeContent(
     onConfirmChargeLimit: () -> Unit,
     onConfirmChargingAmps: () -> Unit,
     onCancelNearby: () -> Unit,
+    onOpenFindCar: () -> Unit,
     now: Long = System.currentTimeMillis(),
 ) {
     val s = ui.snapshot
@@ -266,6 +268,14 @@ internal fun HomeContent(
                         BudgetLevel.WARN -> TeslaColors.Amber
                         BudgetLevel.EXHAUSTED -> TeslaColors.Red
                     }) }
+                }
+            }
+            item {
+                TextButton(
+                    onClick = onOpenFindCar,
+                    modifier = Modifier.padding(top = 8.dp).fillMaxWidth(0.84f),
+                ) {
+                    Text(stringResource(R.string.find_car_open), fontSize = 13.sp, maxLines = 1)
                 }
             }
             item {
