@@ -149,19 +149,23 @@ class NearbyCommandTest {
         assertEquals(0, armed.minutesLeft(t0 + window + 60_000))
     }
 
-    @Test fun onlyFrunkTrunkAndLockAreNearbySafe() {
+    @Test fun onlyFrunkTrunkLockAndUnlockAreNearbySafe() {
         assertEquals(
-            setOf<VehicleCommand>(VehicleCommand.OpenFrunk, VehicleCommand.OpenTrunk, VehicleCommand.CloseTrunk, VehicleCommand.Lock),
+            setOf<VehicleCommand>(
+                VehicleCommand.OpenFrunk, VehicleCommand.OpenTrunk, VehicleCommand.CloseTrunk,
+                VehicleCommand.Lock, VehicleCommand.Unlock,
+            ),
             everyCommand.filter { it.isNearbySafe() }.toSet(),
         )
     }
 
     @Test fun unsafeCommandsAreRefused() {
         listOf(
-            VehicleCommand.Unlock, VehicleCommand.ClimateOn, VehicleCommand.UnlatchDriverDoor, VehicleCommand.Honk, VehicleCommand.WakeVehicle,
+            VehicleCommand.ClimateOn, VehicleCommand.UnlatchDriverDoor, VehicleCommand.Honk, VehicleCommand.WakeVehicle,
+            VehicleCommand.SetChargeLimit(90), VehicleCommand.SetChargingAmps(16),
         ).forEach { assertFalse("$it", it.isNearbySafe()) }
         val arm = NearbyArm(MemoryNearbyStore())
-        listOf("unlock", "climate", "door", "horn", "wake", "", "temp:21.0", "port", "limit:90", "amps:16").forEach { code ->
+        listOf("climate", "door", "horn", "wake", "", "temp:21.0", "port", "limit:90", "amps:16").forEach { code ->
             assertFalse(code, arm.arm(code, t0))
             assertNull(code, arm.armed)
         }
@@ -170,7 +174,7 @@ class NearbyCommandTest {
     @Test fun refusingAnUnsafeCommandKeepsTheArmedOne() {
         val arm = NearbyArm(MemoryNearbyStore())
         arm.arm("frunk", t0)
-        assertFalse(arm.arm("unlock", t0 + 1))
+        assertFalse(arm.arm("horn", t0 + 1))
         assertEquals("frunk", arm.armed?.code)
     }
 
@@ -179,7 +183,7 @@ class NearbyCommandTest {
             assertEquals("$cmd", Domain.VCSEC, cmd.domain)
             assertEquals(cmd, NearbyCommands.command(cmd.stateCode()!!))
         }
-        assertEquals(setOf("frunk", "trunk", "trunk-off", "lock"), NearbyCommands.CODES)
+        assertEquals(setOf("frunk", "trunk", "trunk-off", "lock", "unlock"), NearbyCommands.CODES)
     }
 
     @Test fun aBleLinkWithoutALocalSendFails() = runTest {

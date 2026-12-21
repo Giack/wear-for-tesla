@@ -6,18 +6,25 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Commands that may run on their own when the car comes into Bluetooth range: VCSEC only, so nothing
- * in the car has to be woken first. Unlock stays out (it would unlock with no look at the watch at that
- * moment), and so do the driver door (Fleet only for the watch's key) and every infotainment command.
+ * in the car has to be woken first. Unlock is one of them, with the same one-shot arm as frunk, trunk
+ * and lock: off until a hold arms it, then disarmed when it runs or the window ends. The screen warns
+ * that the doors open in radio range. The driver door (Fleet only for the watch's key) and every
+ * infotainment command stay out.
  */
 fun VehicleCommand.isNearbySafe(): Boolean = when (this) {
-    VehicleCommand.OpenFrunk, VehicleCommand.OpenTrunk, VehicleCommand.CloseTrunk, VehicleCommand.Lock -> domain == Domain.VCSEC
+    VehicleCommand.OpenFrunk, VehicleCommand.OpenTrunk, VehicleCommand.CloseTrunk,
+    VehicleCommand.Lock, VehicleCommand.Unlock,
+    -> domain == Domain.VCSEC
     else -> false
 }
 
 /** The allow-list by [stateCode], the form the armed command is stored in. */
 object NearbyCommands {
     private val ALLOWED: Map<String, VehicleCommand> =
-        listOf(VehicleCommand.OpenFrunk, VehicleCommand.OpenTrunk, VehicleCommand.CloseTrunk, VehicleCommand.Lock)
+        listOf(
+            VehicleCommand.OpenFrunk, VehicleCommand.OpenTrunk, VehicleCommand.CloseTrunk,
+            VehicleCommand.Lock, VehicleCommand.Unlock,
+        )
             .filter { it.isNearbySafe() }
             .associateBy { it.stateCode()!! }
 

@@ -12,7 +12,7 @@
   var COACH = {
     home: "Hold a command until the ring fills. The arrows switch cars.",
     climate: "Set a target, then hold the fan to turn climate on or off.",
-    nearby: "Hold a command to arm it, then move the watch into range. In range already, it sends at once."
+    nearby: "Hold a command to arm it, then move the watch into range. Unlock is offered only while the car is locked."
   };
 
   var cars = [
@@ -150,7 +150,8 @@
       label: c.trunkOpen ? "Close trunk" : "Open trunk",
       aria: c.trunkOpen ? "Hold to arm close trunk" : "Hold to arm open trunk"
     });
-    if (!c.locked) list.push({ cmd: "arm-lock", glyph: "lock", label: "Lock", aria: "Hold to arm lock" });
+    if (c.locked) list.push({ cmd: "arm-unlock", glyph: "unlock", label: "Unlock", aria: "Hold to arm unlock" });
+    else list.push({ cmd: "arm-lock", glyph: "lock", label: "Lock", aria: "Hold to arm lock" });
     return list;
   }
 
@@ -200,7 +201,7 @@
     return '<p class="nearby-copy">One command, once, over Bluetooth, when the car is in range.</p>' +
       banner +
       '<div class="actions">' + buttons + "</div>" +
-      (c.locked ? '<p class="hint hint-note">Lock is offered when the car is unlocked.</p>' : "");
+      (c.locked ? '<p class="hint hint-note">Unlocks in Bluetooth range.</p>' : "");
   }
 
   function renderFace() {
@@ -297,6 +298,7 @@
       case "arm-frunk": return "Open frunk";
       case "arm-trunk": return c.trunkOpen ? "Close trunk" : "Open trunk";
       case "arm-lock": return "Lock";
+      case "arm-unlock": return "Unlock";
       default: throw new Error("Unknown arm " + cmd);
     }
   }
@@ -310,6 +312,7 @@
       case "arm-frunk": c.frunkOpen = true; break;
       case "arm-trunk": c.trunkOpen = !armed.trunkWasOpen; break;
       case "arm-lock": c.locked = true; break;
+      case "arm-unlock": c.locked = false; break;
       default: throw new Error("Unknown armed command " + armed.cmd);
     }
     paint();

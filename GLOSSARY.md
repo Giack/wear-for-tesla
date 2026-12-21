@@ -33,7 +33,7 @@ A user's own registration on developer.tesla.com, with its client credentials an
 _Avoid_: Tesla app (that is Tesla's phone app), partner app
 
 **Nearby command**:
-One Bluetooth command (open frunk, open or close trunk, lock) that the watch sends once, the next time the car is in Bluetooth range within ten minutes. The user **arms** it with a hold; while waiting it is **armed**.
+One Bluetooth command (open frunk, open or close trunk, lock, or unlock) that the watch sends once, the next time the car is in Bluetooth range within ten minutes. The user **arms** it with a hold; while waiting it is **armed**. Unlock is offered only while the car is known locked, and it disarms itself when it runs or the window ends.
 _Avoid_: scheduled command, geofence, auto command
 
 ### Builds and images

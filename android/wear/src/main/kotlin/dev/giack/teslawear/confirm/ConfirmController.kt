@@ -30,8 +30,18 @@ import kotlinx.coroutines.flow.StateFlow
 /** ERROR: the command certainly did not run, so it may be sent again. UNCERTAIN: it may have run; no retry. */
 enum class Phase { RESOLVING, READY, SENDING, DONE, ERROR, UNCERTAIN }
 
-/** [nearby]: the resolved command may also be armed to run when the car comes near. */
-data class ConfirmUi(val label: UiText?, val age: UiText?, val phase: Phase, val message: UiText?, val nearby: Boolean = false)
+/**
+ * [nearby]: the resolved command may also be armed to run when the car comes near.
+ * [unlockRisk]: that command is Unlock, so the screen warns that the doors open in Bluetooth range.
+ */
+data class ConfirmUi(
+    val label: UiText?,
+    val age: UiText?,
+    val phase: Phase,
+    val message: UiText?,
+    val nearby: Boolean = false,
+    val unlockRisk: Boolean = false,
+)
 
 /** Confirmation flow for Tile/complication taps: resolve the toggle, wait for the hold, send once. */
 class ConfirmController(
@@ -62,12 +72,14 @@ class ConfirmController(
         }
         val resolved = ToggleResolver.resolve(action, current, nowMs())
         command = resolved.command
+        val nearby = armNearby != null && resolved.command.isNearbySafe()
         _ui.value = ConfirmUi(
             label = commandText(resolved.command),
             age = resolved.age?.let { text(R.string.confirm_state_age, ageText(it)) } ?: text(R.string.confirm_state_unknown),
             phase = Phase.READY,
             message = null,
-            nearby = armNearby != null && resolved.command.isNearbySafe(),
+            nearby = nearby,
+            unlockRisk = nearby && resolved.command == VehicleCommand.Unlock,
         )
     }
 
