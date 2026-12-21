@@ -67,6 +67,27 @@ class VehicleCommandTest {
         assertFalse(action(VehicleCommand.ChargeStop).chargingStartStopAction.hasStart())
     }
 
+    @Test fun setChargeLimitEncodesThePercent() {
+        listOf(50, 80, 100).forEach { percent ->
+            val vehicle = action(VehicleCommand.SetChargeLimit(percent))
+            assertEquals(Domain.INFOTAINMENT, VehicleCommand.SetChargeLimit(percent).domain)
+            assertTrue(vehicle.hasChargingSetLimitAction())
+            assertFalse(vehicle.hasSetChargingAmpsAction())
+            assertFalse(vehicle.hasChargingStartStopAction())
+            assertEquals(percent, vehicle.chargingSetLimitAction.percent)
+        }
+    }
+
+    @Test fun setChargingAmpsEncodesTheAmps() {
+        listOf(5, 16, 48).forEach { amps ->
+            val vehicle = action(VehicleCommand.SetChargingAmps(amps))
+            assertEquals(Domain.INFOTAINMENT, VehicleCommand.SetChargingAmps(amps).domain)
+            assertTrue(vehicle.hasSetChargingAmpsAction())
+            assertFalse(vehicle.hasChargingSetLimitAction())
+            assertEquals(amps, vehicle.setChargingAmpsAction.chargingAmps)
+        }
+    }
+
     @Test fun unlatchDriverDoorOpensTheFrontDriverDoor() {
         assertEquals(Domain.VCSEC, VehicleCommand.UnlatchDriverDoor.domain)
         val move = vcsec(VehicleCommand.UnlatchDriverDoor).closureMoveRequest
@@ -78,8 +99,10 @@ class VehicleCommandTest {
     @Test fun driverKeyCannotUnlatchOverBluetooth() {
         assertFalse(VehicleCommand.UnlatchDriverDoor.authorizedFor(BleKeyRole.DRIVER))
         assertTrue(VehicleCommand.UnlatchDriverDoor.authorizedFor(BleKeyRole.OWNER))
-        listOf(VehicleCommand.SentryOn, VehicleCommand.SentryOff, VehicleCommand.ChargeStart, VehicleCommand.ChargeStop, VehicleCommand.Lock)
-            .forEach { assertTrue(it.authorizedFor(BleKeyRole.DRIVER), it.toString()) }
+        listOf(
+            VehicleCommand.SentryOn, VehicleCommand.SentryOff, VehicleCommand.ChargeStart, VehicleCommand.ChargeStop,
+            VehicleCommand.SetChargeLimit(80), VehicleCommand.SetChargingAmps(16), VehicleCommand.Lock,
+        ).forEach { assertTrue(it.authorizedFor(BleKeyRole.DRIVER), it.toString()) }
     }
 
     @Test fun roleRefusalIsThePrivilegesFault() {

@@ -42,6 +42,8 @@
     <string name="command_sentry_off">Turn sentry off</string>
     <string name="command_charge_start">Start charging</string>
     <string name="command_charge_stop">Stop charging</string>
+    <string name="command_set_charge_limit">Charge limit %1$d%%</string>
+    <string name="command_set_charging_amps">Charging current %1$d A</string>
     <string name="command_unlatch_door">Unlatch driver door</string>
     <string name="command_wake">Wake the car</string>
     <string name="hold_to_confirm_description">%1$s, hold to confirm</string>
@@ -150,6 +152,16 @@
     <!-- Charge limit and, while charging, when it should be reached. Home and the battery complication. -->
     <string name="charge_limit">Limit %1$d%%</string>
     <string name="charge_ready_at">ready at %1$s</string>
+    <!-- Charge limit and charging current controls on Home. Nothing is sent until the hold. -->
+    <string name="charge_limit_heading">Limit</string>
+    <string name="charge_amps_heading">Current</string>
+    <string name="charge_percent_value">%1$d%%</string>
+    <string name="charge_amps_value">%1$d A</string>
+    <string name="charge_limit_lower">Lower the charge limit</string>
+    <string name="charge_limit_raise">Raise the charge limit</string>
+    <string name="charge_amps_lower">Lower the charging current</string>
+    <string name="charge_amps_raise">Raise the charging current</string>
+    <string name="charge_hold_to_set">Hold to set</string>
 
     <!-- Car profile -->
     <string name="profile_model">Model: %1$s</string>

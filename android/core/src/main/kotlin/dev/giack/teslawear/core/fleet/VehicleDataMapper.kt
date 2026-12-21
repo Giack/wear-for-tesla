@@ -39,6 +39,9 @@ object VehicleDataMapper {
             chargeLimitPct = charge?.int("charge_limit_soc"),
             // Fleet's minutes_to_full_charge counts to the charge limit, not to 100%.
             chargeDoneAtMs = if (charging == true) chargeDoneAt(charge?.int("minutes_to_full_charge"), nowMs) else null,
+            // The request is the setting the user changes. charging_amps is only what the car is drawing.
+            chargingAmps = charge?.int("charge_current_request") ?: charge?.int("charging_amps"),
+            chargingAmpsMax = charge?.int("charge_current_request_max"),
             sentryOn = vehicle?.bool("sentry_mode"),
             windowsOpen = if (windows.isEmpty()) null else windows.any { it != 0 },
             trunkOpen = vehicle?.int("rt")?.let { it != 0 },

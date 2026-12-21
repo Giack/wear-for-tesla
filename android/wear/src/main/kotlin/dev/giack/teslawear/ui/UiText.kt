@@ -98,6 +98,8 @@ fun commandText(command: VehicleCommand): UiText = when (command) {
     VehicleCommand.SentryOff -> text(R.string.command_sentry_off)
     VehicleCommand.ChargeStart -> text(R.string.command_charge_start)
     VehicleCommand.ChargeStop -> text(R.string.command_charge_stop)
+    is VehicleCommand.SetChargeLimit -> text(R.string.command_set_charge_limit, command.percent)
+    is VehicleCommand.SetChargingAmps -> text(R.string.command_set_charging_amps, command.amps)
     VehicleCommand.UnlatchDriverDoor -> text(R.string.command_unlatch_door)
 }
 

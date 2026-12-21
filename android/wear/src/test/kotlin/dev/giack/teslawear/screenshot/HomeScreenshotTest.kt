@@ -82,6 +82,10 @@ class HomeScreenshotTest : RoundDeviceScreenshotTest() {
                         onRefresh = {},
                         onSend = {},
                         onAdjustTemp = {},
+                        onAdjustChargeLimit = {},
+                        onAdjustChargingAmps = {},
+                        onConfirmChargeLimit = {},
+                        onConfirmChargingAmps = {},
                         onCancelNearby = {},
                         now = SCREENSHOT_NOW_MS,
                     )

@@ -7,6 +7,10 @@
         <activity
             android:name="dev.giack.teslawear.ui.ScreenshotHostActivity"
             android:exported="false" />
+        <!-- Emulator preview of the charge controls. Not in the release APK, and it sends nothing. -->
+        <activity
+            android:name="dev.giack.teslawear.ui.ChargePreviewActivity"
+            android:exported="true" />
         <!-- The tile and complication renderers pull the watch-face library in for its resources.
              This app is not a watch face, so those entry points stay out of the debug APK. -->
         <activity

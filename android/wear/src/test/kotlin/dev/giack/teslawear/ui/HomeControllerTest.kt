@@ -259,4 +259,153 @@ class HomeControllerTest {
         assertEquals(text(R.string.home_updated, text(R.string.age_now)), c.ui.value.updated)
         assertFalse(c.ui.value.busy)
     }
+
+    @Test fun openingAndAdjustingChargeDoesNotSendOrWake() = runTest {
+        val rec = Rec()
+        val stored = snap.copy(chargeLimitPct = 80, chargingAmps = 16, chargingAmpsMax = 32)
+        val c = controller(rec, stored = stored)
+        c.open()
+        c.adjustChargeLimit(+1)
+        c.adjustChargeLimit(+1)
+        c.adjustChargingAmps(-1)
+        runCurrent()
+        assertEquals(listOf(RefreshTrigger.APP_OPEN), rec.refreshes)
+        assertTrue(rec.sent.isEmpty())
+        assertEquals(90, c.ui.value.pendingChargeLimit)
+        assertEquals(15, c.ui.value.pendingChargingAmps)
+    }
+
+    @Test fun confirmingTheChargeLimitSendsOnlyThatCommand() = runTest {
+        val rec = Rec()
+        val messages = mutableListOf<UiText?>()
+        lateinit var c: HomeController
+        c = HomeController(
+            refresh = { snap.copy(chargeLimitPct = 80) },
+            snapshot = { snap.copy(chargeLimitPct = 80) },
+            execute = { cmd, _ -> rec.sent += cmd; messages += c.ui.value.message; RouteOutcome.Done(CommandResult.Ok, Channel.BLE) },
+            usage = { null }, scope = this, nowMs = { now },
+        )
+        c.open()
+        c.confirmChargeLimit()
+        c.adjustChargeLimit(+1)
+        c.confirmChargeLimit()
+        assertEquals(listOf(text(R.string.progress_running, text(R.string.command_set_charge_limit, 85))), messages)
+        assertEquals(listOf<VehicleCommand>(VehicleCommand.SetChargeLimit(85)), rec.sent)
+        assertEquals(null, c.ui.value.pendingChargeLimit)
+    }
+
+    @Test fun confirmingTheChargingCurrentSendsOnlyThatCommand() = runTest {
+        val rec = Rec()
+        val messages = mutableListOf<UiText?>()
+        lateinit var c: HomeController
+        c = HomeController(
+            refresh = { snap.copy(chargingAmps = 16, chargingAmpsMax = 32) },
+            snapshot = { snap.copy(chargingAmps = 16, chargingAmpsMax = 32) },
+            execute = { cmd, _ -> rec.sent += cmd; messages += c.ui.value.message; RouteOutcome.Done(CommandResult.Ok, Channel.BLE) },
+            usage = { null }, scope = this, nowMs = { now },
+        )
+        c.open()
+        c.adjustChargingAmps(-6)
+        c.confirmChargingAmps()
+        assertEquals(listOf(text(R.string.progress_running, text(R.string.command_set_charging_amps, 10))), messages)
+        assertEquals(listOf<VehicleCommand>(VehicleCommand.SetChargingAmps(10)), rec.sent)
+        assertEquals(null, c.ui.value.pendingChargingAmps)
+    }
+
+    @Test fun chargeLimitStepsClampAndAReturnToTheCarClearsTheChange() = runTest {
+        val low = controller(stored = snap.copy(chargeLimitPct = 50))
+        low.open()
+        low.adjustChargeLimit(-1)
+        assertEquals(null, low.ui.value.pendingChargeLimit)
+        val high = controller(stored = snap.copy(chargeLimitPct = 95))
+        high.open()
+        high.adjustChargeLimit(+1)
+        assertEquals(100, high.ui.value.pendingChargeLimit)
+        high.adjustChargeLimit(+1)
+        assertEquals(100, high.ui.value.pendingChargeLimit)
+        val back = controller(stored = snap.copy(chargeLimitPct = 80))
+        back.open()
+        back.adjustChargeLimit(+1)
+        back.adjustChargeLimit(-1)
+        assertEquals(null, back.ui.value.pendingChargeLimit)
+    }
+
+    @Test fun chargingCurrentClampsToTheCarsMaximumAndTheFloor() = runTest {
+        val top = controller(stored = snap.copy(chargingAmps = 32, chargingAmpsMax = 32))
+        top.open()
+        top.adjustChargingAmps(+1)
+        assertEquals(null, top.ui.value.pendingChargingAmps)
+        val floor = controller(stored = snap.copy(chargingAmps = 5, chargingAmpsMax = 32))
+        floor.open()
+        floor.adjustChargingAmps(-1)
+        assertEquals(null, floor.ui.value.pendingChargingAmps)
+        val reported = controller(stored = snap.copy(chargingAmps = 1, chargingAmpsMax = 32))
+        reported.open()
+        reported.adjustChargingAmps(+1)
+        assertEquals(6, reported.ui.value.pendingChargingAmps)
+    }
+
+    @Test fun unknownChargeValuesStepFromASafeDraft() = runTest {
+        val c = controller()
+        c.open()
+        c.adjustChargeLimit(+1)
+        assertEquals(85, c.ui.value.pendingChargeLimit)
+        c.adjustChargingAmps(-1)
+        assertEquals(5, c.ui.value.pendingChargingAmps)
+    }
+
+    @Test fun aFailedChargeChangeStaysPending() = runTest {
+        val c = HomeController(
+            refresh = { snap.copy(chargeLimitPct = 80) },
+            snapshot = { snap.copy(chargeLimitPct = 80) },
+            execute = { _, _ -> RouteOutcome.OutOfRange },
+            usage = { null }, scope = this, nowMs = { now },
+        )
+        c.open()
+        c.adjustChargeLimit(+1)
+        c.confirmChargeLimit()
+        assertEquals(85, c.ui.value.pendingChargeLimit)
+        assertEquals(text(R.string.outcome_out_of_range), c.ui.value.message)
+        assertTrue(c.ui.value.messageIsError)
+    }
+
+    @Test fun confirmWhileBusyDoesNotSendTheChargeLimitTwice() = runTest {
+        val sent = mutableListOf<VehicleCommand>()
+        lateinit var c: HomeController
+        c = HomeController(
+            refresh = { snap.copy(chargeLimitPct = 80) },
+            snapshot = { snap.copy(chargeLimitPct = 80) },
+            execute = { cmd, _ ->
+                sent += cmd
+                c.confirmChargeLimit()
+                RouteOutcome.Done(CommandResult.Ok, Channel.BLE)
+            },
+            usage = { null }, scope = this, nowMs = { now },
+        )
+        c.open()
+        c.adjustChargeLimit(+1)
+        c.confirmChargeLimit()
+        assertEquals(listOf<VehicleCommand>(VehicleCommand.SetChargeLimit(85)), sent)
+    }
+
+    @Test fun aConfirmedLimitIsShownBeforeTheReadReturns() = runTest {
+        var stored = snap.copy(chargeLimitPct = 80, chargeDoneAtMs = now + 60_000, charging = true)
+        val c = HomeController(
+            refresh = { stored },
+            snapshot = { stored },
+            execute = { _, _ -> RouteOutcome.Done(CommandResult.Ok, Channel.BLE) },
+            usage = { null }, scope = this, nowMs = { now },
+            save = { stored = it },
+            refreshAfter = { _, _ -> stored },
+        )
+        c.open()
+        c.adjustChargeLimit(+1)
+        c.confirmChargeLimit()
+        assertEquals(85, stored.chargeLimitPct)
+        assertEquals(null, stored.chargeDoneAtMs)
+        assertEquals("limit:85", stored.pendingCommand)
+        assertEquals(85, c.ui.value.snapshot!!.chargeLimitPct)
+        assertEquals(null, c.ui.value.pendingChargeLimit)
+        assertFalse(c.ui.value.busy)
+    }
 }

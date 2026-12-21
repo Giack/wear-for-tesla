@@ -34,6 +34,8 @@
     <string name="command_sentry_off">Desactivar el modo centinela</string>
     <string name="command_charge_start">Iniciar la carga</string>
     <string name="command_charge_stop">Detener la carga</string>
+    <string name="command_set_charge_limit">Límite de carga %1$d%%</string>
+    <string name="command_set_charging_amps">Corriente de carga %1$d A</string>
     <string name="command_unlatch_door">Abrir la puerta del conductor</string>
     <string name="command_wake">Despertar el auto</string>
     <string name="hold_to_confirm_description">%1$s, mantén pulsado para confirmar</string>
@@ -142,6 +144,15 @@
     <!-- Charge limit and, while charging, when it should be reached. Home and the battery complication. -->
     <string name="charge_limit">Límite %1$d%%</string>
     <string name="charge_ready_at">lista a las %1$s</string>
+    <string name="charge_limit_heading">Límite</string>
+    <string name="charge_amps_heading">Corriente</string>
+    <string name="charge_percent_value">%1$d%%</string>
+    <string name="charge_amps_value">%1$d A</string>
+    <string name="charge_limit_lower">Bajar el límite de carga</string>
+    <string name="charge_limit_raise">Subir el límite de carga</string>
+    <string name="charge_amps_lower">Bajar la corriente de carga</string>
+    <string name="charge_amps_raise">Subir la corriente de carga</string>
+    <string name="charge_hold_to_set">Mantén pulsado</string>
 
     <!-- Car profile -->
     <string name="profile_model">Modelo: %1$s</string>

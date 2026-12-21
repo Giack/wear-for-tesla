@@ -150,6 +150,30 @@ sealed interface VehicleCommand {
         }
     }
 
+    /**
+     * Charge limit in percent. Callers pass a value the car accepts (50–100).
+     * The same payload is what Bluetooth and the Fleet API `signed_command` both carry.
+     */
+    data class SetChargeLimit(val percent: Int) : Infotainment() {
+        override fun action(builder: CarServer.VehicleAction.Builder) {
+            builder.setChargingSetLimitAction(
+                CarServer.ChargingSetLimitAction.newBuilder().setPercent(percent),
+            )
+        }
+    }
+
+    /**
+     * Requested charging current in amps. Callers pass a value inside the safe range.
+     * The same payload is what Bluetooth and the Fleet API `signed_command` both carry.
+     */
+    data class SetChargingAmps(val amps: Int) : Infotainment() {
+        override fun action(builder: CarServer.VehicleAction.Builder) {
+            builder.setSetChargingAmpsAction(
+                CarServer.SetChargingAmpsAction.newBuilder().setChargingAmps(amps),
+            )
+        }
+    }
+
     /** VCSEC closure move on the front driver door. A driver-role BLE key cannot authorize it. */
     data object UnlatchDriverDoor : Closure({ frontDriverDoor = Vcsec.ClosureMoveType_E.CLOSURE_MOVE_TYPE_OPEN })
 }

@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.AndroidViewModel
@@ -55,6 +56,7 @@ import dev.giack.teslawear.core.ToggleResolver
 import dev.giack.teslawear.core.setup.CarModel
 import dev.giack.teslawear.core.usage.BudgetLevel
 import dev.giack.teslawear.diag.Diag
+import dev.giack.teslawear.protocol.VehicleCommand
 import dev.giack.teslawear.graph
 import dev.giack.teslawear.ui.theme.TeslaColors
 import kotlinx.coroutines.Dispatchers
@@ -120,6 +122,10 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun loadFrames() = withContext(Dispatchers.Default) { graph.carImages.frames() }
     fun send(action: QuickAction) = viewModelScope.launch { controller.send(action); graph.notifySurfaces() }
     fun adjustTemp(delta: Float) = controller.adjustTemp(delta)
+    fun adjustChargeLimit(steps: Int) = controller.adjustChargeLimit(steps)
+    fun adjustChargingAmps(steps: Int) = controller.adjustChargingAmps(steps)
+    fun confirmChargeLimit() = viewModelScope.launch { controller.confirmChargeLimit(); graph.notifySurfaces() }
+    fun confirmChargingAmps() = viewModelScope.launch { controller.confirmChargingAmps(); graph.notifySurfaces() }
     fun refreshNow() = viewModelScope.launch { controller.refreshNow(); graph.notifySurfaces() }
 
     /** The command armed for when the car is near, if any. */
@@ -142,6 +148,10 @@ fun HomeScreen(vm: HomeViewModel, onOpenSetup: () -> Unit) {
         onRefresh = { vm.refreshNow() },
         onSend = { vm.send(it) },
         onAdjustTemp = vm::adjustTemp,
+        onAdjustChargeLimit = vm::adjustChargeLimit,
+        onAdjustChargingAmps = vm::adjustChargingAmps,
+        onConfirmChargeLimit = vm::confirmChargeLimit,
+        onConfirmChargingAmps = vm::confirmChargingAmps,
         onCancelNearby = { vm.cancelNearby() },
     )
 }
@@ -161,6 +171,10 @@ internal fun HomeContent(
     onRefresh: () -> Unit,
     onSend: (QuickAction) -> Unit,
     onAdjustTemp: (Float) -> Unit,
+    onAdjustChargeLimit: (Int) -> Unit,
+    onAdjustChargingAmps: (Int) -> Unit,
+    onConfirmChargeLimit: () -> Unit,
+    onConfirmChargingAmps: () -> Unit,
     onCancelNearby: () -> Unit,
     now: Long = System.currentTimeMillis(),
 ) {
@@ -198,6 +212,19 @@ internal fun HomeContent(
             item { BatteryBar(s?.batteryPct, s?.chargeLimitPct) }
             ui.chargeLine?.let { line ->
                 item { Text(line.string(), fontSize = 11.sp, color = TeslaColors.Muted, textAlign = TextAlign.Center, maxLines = 1) }
+            }
+            item {
+                ChargeControls(
+                    limitPct = s?.chargeLimitPct,
+                    pendingLimit = ui.pendingChargeLimit,
+                    amps = s?.chargingAmps,
+                    pendingAmps = ui.pendingChargingAmps,
+                    busy = ui.busy,
+                    onAdjustLimit = onAdjustChargeLimit,
+                    onAdjustAmps = onAdjustChargingAmps,
+                    onConfirmLimit = onConfirmChargeLimit,
+                    onConfirmAmps = onConfirmChargingAmps,
+                )
             }
             item {
                 // One fixed-height slot for progress and errors, else the refresh button: a message
@@ -399,12 +426,114 @@ private fun ClimateSection(
     }
 }
 
+/**
+ * Charge limit and charging current under the battery. + and − only change the number.
+ * The check is a hold: the car is commanded, and woken if it is asleep, only after that hold.
+ */
+@Composable
+internal fun ChargeControls(
+    limitPct: Int?,
+    pendingLimit: Int?,
+    amps: Int?,
+    pendingAmps: Int?,
+    busy: Boolean,
+    onAdjustLimit: (Int) -> Unit,
+    onAdjustAmps: (Int) -> Unit,
+    onConfirmLimit: () -> Unit,
+    onConfirmAmps: () -> Unit,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .padding(top = 2.dp)
+            .fillMaxWidth(0.92f)
+            .background(TeslaColors.Chip.copy(alpha = 0.6f), RoundedCornerShape(24.dp))
+            .padding(vertical = 4.dp),
+    ) {
+        ChargeSetting(
+            heading = stringResource(R.string.charge_limit_heading),
+            value = (pendingLimit ?: limitPct)?.let { stringResource(R.string.charge_percent_value, it) },
+            pending = pendingLimit != null,
+            lower = stringResource(R.string.charge_limit_lower),
+            raise = stringResource(R.string.charge_limit_raise),
+            confirm = pendingLimit?.let { commandText(VehicleCommand.SetChargeLimit(it)).string() },
+            busy = busy,
+            onLower = { onAdjustLimit(-1) },
+            onRaise = { onAdjustLimit(1) },
+            onConfirm = onConfirmLimit,
+        )
+        ChargeSetting(
+            heading = stringResource(R.string.charge_amps_heading),
+            value = (pendingAmps ?: amps)?.let { stringResource(R.string.charge_amps_value, it) },
+            pending = pendingAmps != null,
+            lower = stringResource(R.string.charge_amps_lower),
+            raise = stringResource(R.string.charge_amps_raise),
+            confirm = pendingAmps?.let { commandText(VehicleCommand.SetChargingAmps(it)).string() },
+            busy = busy,
+            onLower = { onAdjustAmps(-1) },
+            onRaise = { onAdjustAmps(1) },
+            onConfirm = onConfirmAmps,
+        )
+    }
+}
+
+@Composable
+private fun ChargeSetting(
+    heading: String,
+    value: String?,
+    pending: Boolean,
+    lower: String,
+    raise: String,
+    confirm: String?,
+    busy: Boolean,
+    onLower: () -> Unit,
+    onRaise: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 1.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            TempStepButton("−", lower, enabled = !busy, size = 40.dp, onClick = onLower)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(58.dp)) {
+                Text(
+                    value ?: "--",
+                    fontSize = 16.sp,
+                    maxLines = 1,
+                    color = if (pending) TeslaColors.Accent else TeslaColors.Ink,
+                )
+                Text(heading, fontSize = 10.sp, color = TeslaColors.Muted, maxLines = 1)
+            }
+            TempStepButton("+", raise, enabled = !busy, size = 40.dp, onClick = onRaise)
+        }
+        if (confirm != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                HoldToConfirmButton(
+                    R.drawable.ic_check, confirm, active = true, size = 36.dp, enabled = !busy, onConfirmed = onConfirm,
+                )
+                Text(stringResource(R.string.charge_hold_to_set), fontSize = 11.sp, color = TeslaColors.Accent, maxLines = 1)
+            }
+        }
+    }
+}
+
 /** Large round ± target: small glyph buttons were easy to miss and the miss scrolled the list instead. */
 @Composable
-private fun TempStepButton(glyph: String, description: String, onClick: () -> Unit) {
+private fun TempStepButton(
+    glyph: String,
+    description: String,
+    enabled: Boolean = true,
+    size: Dp = 48.dp,
+    onClick: () -> Unit,
+) {
     androidx.wear.compose.material3.FilledTonalIconButton(
         onClick = onClick,
-        modifier = Modifier.size(48.dp).semantics { contentDescription = description },
+        enabled = enabled,
+        modifier = Modifier.size(size).semantics { contentDescription = description },
     ) {
         Text(glyph, fontSize = 24.sp, fontWeight = FontWeight.Light)
     }

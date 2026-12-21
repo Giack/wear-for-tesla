@@ -26,6 +26,8 @@ object SnapshotCodec {
         s.charging?.let { put("charging", JsonPrimitive(it)) }
         s.chargeLimitPct?.let { put("limit", JsonPrimitive(it)) }
         s.chargeDoneAtMs?.let { put("done", JsonPrimitive(it)) }
+        s.chargingAmps?.let { put("amps", JsonPrimitive(it)) }
+        s.chargingAmpsMax?.let { put("ampsMax", JsonPrimitive(it)) }
         s.sentryOn?.let { put("sentry", JsonPrimitive(it)) }
         s.windowsOpen?.let { put("windows", JsonPrimitive(it)) }
         s.trunkOpen?.let { put("trunk", JsonPrimitive(it)) }
@@ -45,6 +47,7 @@ object SnapshotCodec {
             climateOn = o.bool("climate"), insideTempC = o.float("inside"), setTempC = o.float("set"),
             chargePortOpen = o.bool("port"), charging = o.bool("charging"), sentryOn = o.bool("sentry"),
             chargeLimitPct = o.int("limit"), chargeDoneAtMs = o["done"]?.jsonPrimitive?.longOrNull,
+            chargingAmps = o.int("amps"), chargingAmpsMax = o.int("ampsMax"),
             windowsOpen = o.bool("windows"),
             trunkOpen = o.bool("trunk"), frunkOpen = o.bool("frunk"), asleep = o.bool("asleep"), updatedAtMs = o.getValue("at").jsonPrimitive.long,
             checkedAtMs = o["checked"]?.jsonPrimitive?.longOrNull,

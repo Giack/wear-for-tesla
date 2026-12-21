@@ -31,6 +31,8 @@
     <string name="command_sentry_off">Disattiva la sentinella</string>
     <string name="command_charge_start">Avvia la ricarica</string>
     <string name="command_charge_stop">Interrompi la ricarica</string>
+    <string name="command_set_charge_limit">Limite di carica %1$d%%</string>
+    <string name="command_set_charging_amps">Corrente di carica %1$d A</string>
     <string name="command_unlatch_door">Sgancia la porta guidatore</string>
     <string name="command_wake">Sveglia l\'auto</string>
     <string name="hold_to_confirm_description">%1$s, tieni premuto</string>
@@ -133,6 +135,15 @@
     <!-- Charge limit and, while charging, when it should be reached. Home and the battery complication. -->
     <string name="charge_limit">Limite %1$d%%</string>
     <string name="charge_ready_at">pronta alle %1$s</string>
+    <string name="charge_limit_heading">Limite</string>
+    <string name="charge_amps_heading">Corrente</string>
+    <string name="charge_percent_value">%1$d%%</string>
+    <string name="charge_amps_value">%1$d A</string>
+    <string name="charge_limit_lower">Abbassa il limite di carica</string>
+    <string name="charge_limit_raise">Alza il limite di carica</string>
+    <string name="charge_amps_lower">Abbassa la corrente di carica</string>
+    <string name="charge_amps_raise">Alza la corrente di carica</string>
+    <string name="charge_hold_to_set">Tieni premuto</string>
 
     <string name="profile_model">Modello: %1$s</string>
     <string name="profile_paint">Colore: %1$s</string>
