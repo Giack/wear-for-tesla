@@ -1,69 +1,316 @@
 <div class="product">
   <header class="top">
-    <a class="brand" href="{{ nav.homepage.url | url }}">Wear for Tesla</a>
-    <nav class="top-nav" aria-label="Site">
-      <details class="guides">
-        <summary>Guides</summary>
-        <div class="guides-panel">
-          {% for item in nav.items %}
-            {% if nav.homepage and item.url != nav.homepage.url %}
-              <a href="{{ item.url | url }}">{{ item.title }}</a>
-            {% endif %}
-          {% endfor %}
-        </div>
-      </details>
-      <a class="nav-link" href="{{ config.repo_url }}">GitHub</a>
-      <a class="btn btn-small" href="https://github.com/Giack/wear-for-tesla/releases/latest">Download APK</a>
-    </nav>
+    <div class="wrap top-inner">
+      <a class="brand" href="{{ nav.homepage.url | url }}">
+        <svg class="brand-mark" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none">
+          <rect x="9" y="1.5" width="6" height="3" rx="1" fill="currentColor" opacity=".45"/>
+          <rect x="9" y="19.5" width="6" height="3" rx="1" fill="currentColor" opacity=".45"/>
+          <circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.8"/>
+          <path d="M12 7.6v4.6l3 2" stroke="#4674f5" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="12" cy="12" r="1.2" fill="currentColor"/>
+        </svg>
+        <span>Wear for Tesla</span>
+      </a>
+
+      <nav class="top-nav" aria-label="Site">
+        <a class="nav-link nav-anchor" href="#features">Features</a>
+        <a class="nav-link nav-anchor" href="#modes">Bluetooth vs Fleet</a>
+        <details class="guides">
+          <summary>
+            <span>Guides</span>
+            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 6l4 4 4-4"/>
+            </svg>
+          </summary>
+          <div class="guides-panel">
+            {% for item in nav.items %}
+              {% if nav.homepage and item.url != nav.homepage.url %}
+                <a href="{{ item.url | url }}">{{ item.title }}</a>
+              {% endif %}
+            {% endfor %}
+          </div>
+        </details>
+        <a class="nav-link nav-github" href="{{ config.repo_url }}" aria-label="GitHub repository">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor">
+            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+          </svg>
+          <span>GitHub</span>
+        </a>
+      </nav>
+    </div>
   </header>
 
-  <section class="hero">
-    <div class="hero-copy">
-      <p class="eyebrow">Wear OS 4 and later · Apache-2.0</p>
-      <h1>Your Tesla,<br>from your wrist.</h1>
-      <p class="lead">Drag the car. Hold a command. Nothing on this page is sent anywhere.</p>
-      <div class="cta">
-        <a class="btn" href="https://github.com/Giack/wear-for-tesla/releases/latest">Download APK</a>
-        <a class="btn btn-ghost" href="{{ config.repo_url }}">GitHub</a>
+  <main>
+    <section class="hero wrap">
+      <div class="hero-copy">
+        <p class="eyebrow-pill">
+          <span class="dot" aria-hidden="true"></span>
+          Wear OS 4+ · Open Source · Apache-2.0
+        </p>
+        <h1>Your Tesla,<br>from your wrist.</h1>
+        <p class="lead">Control your car directly over Bluetooth with no account and no server. Optional Fleet mode adds remote control and Find my car.</p>
+
+        <div class="cta">
+          <a class="btn btn-primary" href="https://github.com/Giack/wear-for-tesla/releases/latest">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10 3v10m0 0l-4-4m4 4l4-4M4 16h12"/>
+            </svg>
+            <span>Download APK</span>
+          </a>
+          <a class="btn btn-secondary" href="{{ config.repo_url }}">View on GitHub</a>
+        </div>
+
+        <p class="sub-links">
+          <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Giack/wear-for-tesla">Add to Obtainium</a>
+          <span class="sep" aria-hidden="true">·</span>
+          <a href="{{ 'install/' | url }}">Install guide</a>
+          <span class="sep" aria-hidden="true">·</span>
+          <a href="{{ 'privacy/' | url }}">Privacy</a>
+        </p>
+
+        <ul class="hero-facts" aria-label="Highlights">
+          <li>
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6.5 6.5l7 7-3.5 3.5V3l3.5 3.5-7 7"/>
+            </svg>
+            <div>
+              <strong>Direct BLE key</strong>
+              <span>Stored in watch Keystore</span>
+            </div>
+          </li>
+          <li>
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="10" cy="10" r="7"/>
+              <path d="M10 6.5v3.8l2.4 1.6"/>
+            </svg>
+            <div>
+              <strong>Hold to confirm</strong>
+              <span>Prevents pocket taps</span>
+            </div>
+          </li>
+          <li>
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10 2.5l6.5 2.7v4.6c0 4-2.8 6.8-6.5 7.7-3.7-.9-6.5-3.7-6.5-7.7V5.2L10 2.5Z"/>
+              <path d="M7.5 10l1.8 1.8 3.4-3.6"/>
+            </svg>
+            <div>
+              <strong>Zero servers</strong>
+              <span>No backend, no tracking</span>
+            </div>
+          </li>
+        </ul>
       </div>
-      <p class="sub-links">
-        <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Giack/wear-for-tesla">Add to Obtainium</a>
-        <a href="{{ 'install/' | url }}">Install guide</a>
+
+      <div class="hero-stage">
+        <div
+          id="watch-root"
+          data-car-y="{{ 'assets/cars/model-y.png' | url }}"
+          data-car-3="{{ 'assets/cars/model-3.png' | url }}"
+        >
+          <p class="watch-fallback">The watch demo needs JavaScript. The guides below work without it.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="pillars wrap" aria-label="Core principles">
+      <article class="pillar">
+        <div class="pillar-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 7l10 10-5 5V2l5 5L7 17"/>
+          </svg>
+        </div>
+        <h3>Bluetooth first, offline ready</h3>
+        <p>Your watch pairs directly with the car as a BLE driver key approved with your keycard. Works in underground garages with no Tesla account.</p>
+      </article>
+      <article class="pillar">
+        <div class="pillar-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.6 6.6 0 0 0 10.5 10.5Z"/>
+          </svg>
+        </div>
+        <h3>Never wakes a sleeping car</h3>
+        <p>Reading cached status, checking watch-face complications, or stepping climate and charge values never wakes the car. Commands send only after you hold.</p>
+      </article>
+      <article class="pillar">
+        <div class="pillar-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="8"/>
+            <path d="M9 1.5h6M9 22.5h6M12 8.5V12l2.5 1.8"/>
+          </svg>
+        </div>
+        <h3>Built for round Wear OS screens</h3>
+        <p>Native Kotlin and Compose for Wear OS (~3.8 MB APK), multi-car switching, configurable Tile, and English, Italian, and Spanish UI.</p>
+      </article>
+    </section>
+
+    <section id="features" class="showcase wrap" aria-labelledby="features-heading">
+      <div class="section-head">
+        <p class="section-eyebrow">On your wrist</p>
+        <h2 id="features-heading">Built for glanceable control.</h2>
+        <p class="section-lead">Real screenshots from the Wear OS app — from your watch face to walking up to the car.</p>
+      </div>
+
+      <div class="feature-grid">
+        <article class="feature-card">
+          <div class="shot-frame">
+            <img src="{{ 'assets/screens/tile.png' | url }}" alt="Wear for Tesla Tile showing battery, range, temperature and four quick action buttons" width="152" height="152" loading="lazy">
+          </div>
+          <div class="feature-body">
+            <h3>Configurable Tile</h3>
+            <p>Swipe from your watch face to check battery, range, and cabin temperature, with four quick actions you choose.</p>
+            <a class="inline-link" href="{{ 'tile/' | url }}">Tile guide <span aria-hidden="true">→</span></a>
+          </div>
+        </article>
+
+        <article class="feature-card">
+          <div class="shot-frame">
+            <img src="{{ 'assets/screens/complication-battery.png' | url }}" alt="Watch face battery ring complication showing percentage and range" width="152" height="152" loading="lazy">
+          </div>
+          <div class="feature-body">
+            <h3>Watch Face Complications</h3>
+            <p>Keep battery ring, range, lock, climate, and sentry status right on your watch face, updated from cache.</p>
+            <a class="inline-link" href="{{ 'complications/' | url }}">Complications guide <span aria-hidden="true">→</span></a>
+          </div>
+        </article>
+
+        <article class="feature-card">
+          <div class="shot-frame">
+            <img src="{{ 'assets/screens/nearby-arm.png' | url }}" alt="When nearby screen armed to open the frunk when in Bluetooth range" width="152" height="152" loading="lazy">
+          </div>
+          <div class="feature-body">
+            <h3>When Nearby (One-Shot)</h3>
+            <p>Arm frunk, trunk, lock, or unlock while approaching. System BLE scan fires it once in range, then auto-disarms.</p>
+            <a class="inline-link" href="{{ 'nearby/' | url }}">When nearby guide <span aria-hidden="true">→</span></a>
+          </div>
+        </article>
+
+        <article class="feature-card">
+          <div class="shot-frame">
+            <img src="{{ 'assets/screens/climate.png' | url }}" alt="Climate control screen showing inside temperature and target controls" width="152" height="152" loading="lazy">
+          </div>
+          <div class="feature-body">
+            <h3>Climate, Charging &amp; Compass</h3>
+            <p>Set cabin temperature, adjust charge limit (50–100%) and current (5–48 A) while charging, or use the Find my car compass.</p>
+            <a class="inline-link" href="{{ 'bluetooth-mode/' | url }}">Bluetooth mode <span aria-hidden="true">→</span></a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="modes" class="modes wrap" aria-labelledby="modes-heading">
+      <div class="section-head">
+        <p class="section-eyebrow">Two ways to connect</p>
+        <h2 id="modes-heading">Direct Bluetooth by default. Cloud only if you want it.</h2>
+      </div>
+
+      <div class="mode-grid">
+        <article class="mode-card mode-card-primary">
+          <div class="mode-top">
+            <h3>Bluetooth mode</h3>
+            <span class="badge badge-default">Default</span>
+          </div>
+          <p class="mode-desc">Pair your watch directly with the car as a driver key. Everything happens between wrist and vehicle.</p>
+          <ul class="check-list">
+            <li>Direct BLE driver key in the watch Keystore</li>
+            <li>No Tesla account, API keys, or cloud quota</li>
+            <li>Full status reads and controls near the car</li>
+            <li>Always tried first, even if Fleet mode is enabled</li>
+          </ul>
+          <a class="inline-link" href="{{ 'bluetooth-mode/' | url }}">Read Bluetooth mode guide <span aria-hidden="true">→</span></a>
+        </article>
+
+        <article class="mode-card">
+          <div class="mode-top">
+            <h3>Fleet mode</h3>
+            <span class="badge badge-optional">Optional</span>
+          </div>
+          <p class="mode-desc">Add remote access through your own personal Developer app when you are out of Bluetooth range.</p>
+          <ul class="check-list">
+            <li>Remote status and commands outside Bluetooth range</li>
+            <li>Find my car compass from cached parked coordinates</li>
+            <li>Uses a personal Developer app you register yourself</li>
+            <li>Secrets imported via adb stdin — never sent to any project server</li>
+          </ul>
+          <div class="mode-links">
+            <a class="inline-link" href="{{ 'fleet-mode/' | url }}">Fleet mode guide <span aria-hidden="true">→</span></a>
+            <a class="inline-link" href="{{ 'budget/' | url }}">API budget <span aria-hidden="true">→</span></a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="guides-section wrap" aria-labelledby="guides-heading">
+      <div class="section-head section-head-tight">
+        <p class="section-eyebrow">Docs</p>
+        <h2 id="guides-heading">Documentation</h2>
+      </div>
+
+      <div class="guides-grid">
+        <div class="guide-col">
+          <h3>Get started</h3>
+          <ul>
+            <li><a href="{{ 'install/' | url }}">Install the app</a></li>
+            <li><a href="{{ 'bluetooth-mode/' | url }}">Bluetooth mode</a></li>
+            <li><a href="{{ 'fleet-mode/' | url }}">Fleet mode</a></li>
+            <li><a href="{{ 'multiple-cars/' | url }}">More than one car</a></li>
+          </ul>
+        </div>
+        <div class="guide-col">
+          <h3>Watch features</h3>
+          <ul>
+            <li><a href="{{ 'tile/' | url }}">Tile</a></li>
+            <li><a href="{{ 'nearby/' | url }}">When nearby</a></li>
+            <li><a href="{{ 'complications/' | url }}">Complications</a></li>
+            <li><a href="{{ 'budget/' | url }}">Fleet API budget</a></li>
+          </ul>
+        </div>
+        <div class="guide-col">
+          <h3>Help &amp; privacy</h3>
+          <ul>
+            <li><a href="{{ 'troubleshooting/' | url }}">Troubleshooting</a></li>
+            <li><a href="{{ 'privacy/' | url }}">Privacy</a></li>
+            <li><a href="{{ 'alternatives/' | url }}">Free alternatives</a></li>
+            <li><a href="{{ 'disclaimer/' | url }}">Disclaimer</a></li>
+          </ul>
+        </div>
+        <div class="guide-col">
+          <h3>Project</h3>
+          <ul>
+            <li><a href="{{ 'contributors/' | url }}">Contributors</a></li>
+            <li><a href="{{ 'translating/' | url }}">Help translate</a></li>
+            <li><a href="{{ 'adr-0003-nfc-keycard/' | url }}">NFC Keycard study</a></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-band wrap" aria-labelledby="cta-heading">
+      <div class="cta-box">
+        <div class="cta-copy">
+          <h2 id="cta-heading">Put your Tesla on your wrist.</h2>
+          <p>Free, open source, and sideloadable in a few minutes.</p>
+        </div>
+        <div class="cta-actions">
+          <a class="btn btn-primary" href="https://github.com/Giack/wear-for-tesla/releases/latest">Download APK</a>
+          <a class="btn btn-secondary" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Giack/wear-for-tesla">Add to Obtainium</a>
+          <a class="btn btn-ghost" href="{{ 'install/' | url }}">Install guide</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="colophon wrap">
+    <div class="colophon-inner">
+      <p>Not affiliated with Tesla, Inc. or Google LLC. Tesla, Model 3 and Model Y are trademarks of Tesla, Inc. Wear OS is a trademark of Google LLC. Car renders in the demo are the project's own assets.</p>
+      <p class="colophon-links">
+        <a href="{{ 'disclaimer/' | url }}">Full disclaimer</a>
+        <span aria-hidden="true">·</span>
+        <a href="{{ 'privacy/' | url }}">Privacy</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/Giack/wear-for-tesla/blob/main/LICENSE">Apache License 2.0</a>
+        <span aria-hidden="true">·</span>
+        <a href="{{ config.repo_url }}">GitHub</a>
       </p>
     </div>
-
-    <div class="hero-stage">
-      <div
-        id="watch-root"
-        data-car-y="{{ 'assets/cars/model-y.png' | url }}"
-        data-car-3="{{ 'assets/cars/model-3.png' | url }}"
-      >
-        <p class="watch-fallback">The watch demo needs JavaScript. The guides below work without it.</p>
-      </div>
-    </div>
-  </section>
-
-  <p class="strip">
-    <span>Bluetooth, no account and no server.</span>
-    <span>Every command waits until the ring fills.</span>
-    <span>Arm one command for when the car is near.</span>
-  </p>
-
-  <p class="bridge">Remote control is optional. <a href="{{ 'fleet-mode/' | url }}">Fleet mode</a> uses a Developer app you register yourself. Near the car, Bluetooth is still used first.</p>
-
-  <section class="guide-index" aria-labelledby="guides-heading">
-    <h2 id="guides-heading">Guides</h2>
-    <ul>
-      {% for item in nav.items %}
-        {% if nav.homepage and item.url != nav.homepage.url %}
-          <li><a href="{{ item.url | url }}">{{ item.title }}</a></li>
-        {% endif %}
-      {% endfor %}
-    </ul>
-  </section>
-
-  <footer class="colophon">
-    <p>Not affiliated with Tesla, Inc. or Google LLC. Tesla, Model 3 and Model Y are trademarks of Tesla, Inc. Wear OS is a trademark of Google LLC. The cars in the demo are the project's own renders. <a href="{{ 'disclaimer/' | url }}">Full disclaimer</a>.</p>
-    <p><a href="{{ 'privacy/' | url }}">Privacy</a> · <a href="https://github.com/Giack/wear-for-tesla/blob/main/LICENSE">Apache License 2.0</a></p>
   </footer>
 </div>
