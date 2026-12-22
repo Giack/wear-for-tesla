@@ -1,6 +1,6 @@
-# Come tradurre
+# How to translate
 
-This is the guide for adding a language to the watch app. "Come tradurre" is Italian for "how to translate".
+This is the guide for adding a language to the watch app.
 
 ## What you translate
 

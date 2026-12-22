@@ -63,7 +63,7 @@ Project layout:
 
 ## Add a language
 
-The published guide, [Come tradurre](https://giack.github.io/wear-for-tesla/translating/) (source: [`docs/translating.md`](docs/translating.md)), walks through this with the open language issues.
+The published guide, [How to translate](https://giack.github.io/wear-for-tesla/translating/) (source: [`docs/translating.md`](docs/translating.md)), walks through this with the open language issues.
 
 English in `android/wear/src/main/res/values/strings.xml` is the source. Italian lives in `values-it/strings.xml` and Spanish in `values-es/strings.xml`. Another language is a new folder next to those.
 
