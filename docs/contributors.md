@@ -7,4 +7,4 @@ Thank you to everyone who has contributed to Wear for Tesla. This list comes fro
 - [@Giack](https://github.com/Giack) · 35
 <!-- contributors:end -->
 
-Want to be on it? Pick a [good first issue](https://github.com/Giack/wear-for-tesla/labels/good%20first%20issue), or add a language with the [Come tradurre](translating.md) guide.
+Want to be on it? Pick a [good first issue](https://github.com/Giack/wear-for-tesla/labels/good%20first%20issue), or add a language with the [How to translate](translating.md) guide.
