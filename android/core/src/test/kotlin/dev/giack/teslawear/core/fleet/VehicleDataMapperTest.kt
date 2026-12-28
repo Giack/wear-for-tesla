@@ -3,6 +3,7 @@ package dev.giack.teslawear.core.fleet
 import dev.giack.teslawear.core.Channel
 import dev.giack.teslawear.core.ConnectionStatus
 import dev.giack.teslawear.core.setup.CarModel
+import dev.giack.teslawear.protocol.ClimateKeeperMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -106,6 +107,44 @@ class VehicleDataMapperTest {
         val s = VehicleDataMapper.map(fixture("vehicle_data_online.json"), nowMs = 0)
         assertEquals(null, s.latitude)
         assertEquals(null, s.longitude)
+    }
+
+    @Test fun winterClimateFieldsMapFromFleetClimateState() {
+        val json = fixture("vehicle_data_online.json").replace(
+            "\"driver_temp_setting\":21.5",
+            "\"driver_temp_setting\":21.5,\"is_front_defroster_on\":true,\"steering_wheel_heater\":true," +
+                "\"seat_heater_left\":2,\"seat_heater_right\":1,\"auto_seat_climate_left\":false," +
+                "\"auto_seat_climate_right\":true,\"climate_keeper_mode\":\"dog\"",
+        )
+        val s = VehicleDataMapper.map(json, nowMs = 0)
+        assertEquals(true, s.maxDefrostOn)
+        assertEquals(true, s.steeringWheelHeater)
+        assertEquals(true, s.steeringWheelHeaterSupported)
+        assertEquals(2, s.seatHeaterLeft)
+        assertEquals(1, s.seatHeaterRight)
+        assertEquals(false, s.autoSeatClimateLeft)
+        assertEquals(true, s.autoSeatClimateRight)
+        assertEquals(true, s.seatHeatersSupported)
+        assertEquals(true, s.autoSeatClimateSupported)
+        assertEquals(ClimateKeeperMode.DOG, s.climateKeeper)
+    }
+
+    @Test fun campKeeperMapsFromPartyAndDefrostModeMax() {
+        val json = fixture("vehicle_data_online.json").replace(
+            "\"driver_temp_setting\":21.5",
+            "\"driver_temp_setting\":21.5,\"defrost_mode\":2,\"climate_keeper_mode\":\"party\"",
+        )
+        val s = VehicleDataMapper.map(json, nowMs = 0)
+        assertEquals(true, s.maxDefrostOn)
+        assertEquals(ClimateKeeperMode.CAMP, s.climateKeeper)
+    }
+
+    @Test fun aClimateReadWithoutWheelOrSeatsMarksThemUnsupported() {
+        val s = VehicleDataMapper.map(fixture("vehicle_data_online.json"), nowMs = 0)
+        assertEquals(false, s.steeringWheelHeaterSupported)
+        assertEquals(false, s.seatHeatersSupported)
+        assertEquals(null, s.steeringWheelHeater)
+        assertEquals(null, s.seatHeaterLeft)
     }
 
     @Test fun unsupportedModelsLeaveTheProfileAlone() {

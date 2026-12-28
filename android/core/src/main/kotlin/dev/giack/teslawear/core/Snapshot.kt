@@ -1,6 +1,7 @@
 package dev.giack.teslawear.core
 
 import dev.giack.teslawear.core.fleet.FleetCarConfig
+import dev.giack.teslawear.protocol.ClimateKeeperMode
 import dev.giack.teslawear.protocol.CommandResult
 import dev.giack.teslawear.protocol.VehicleCommand
 import kotlin.math.abs
@@ -15,6 +16,26 @@ data class Snapshot(
     val climateOn: Boolean? = null,
     val insideTempC: Float? = null,
     val setTempC: Float? = null,
+    /** Max Defrost is on. Null when the car has not reported defrost. */
+    val maxDefrostOn: Boolean? = null,
+    /** Steering wheel heater is on. Null when unknown or the car has none. */
+    val steeringWheelHeater: Boolean? = null,
+    /**
+     * False when a climate read omitted the heater field (this car has none).
+     * Null when climate has not been read yet, so the control stays available.
+     */
+    val steeringWheelHeaterSupported: Boolean? = null,
+    /** Driver seat heater 0–3. Null when unknown or not installed. */
+    val seatHeaterLeft: Int? = null,
+    /** Passenger seat heater 0–3. Null when unknown or not installed. */
+    val seatHeaterRight: Int? = null,
+    val autoSeatClimateLeft: Boolean? = null,
+    val autoSeatClimateRight: Boolean? = null,
+    /** False when a climate read omitted both front seat heater fields. Null until climate is read. */
+    val seatHeatersSupported: Boolean? = null,
+    /** True when a climate read reported auto seat climate. Null until then. */
+    val autoSeatClimateSupported: Boolean? = null,
+    val climateKeeper: ClimateKeeperMode? = null,
     val chargePortOpen: Boolean? = null,
     val charging: Boolean? = null,
     /** The charge limit the car is set to, in percent. */
@@ -68,6 +89,17 @@ data class Snapshot(
         climateOn = newer.climateOn ?: climateOn,
         insideTempC = newer.insideTempC ?: insideTempC,
         setTempC = newer.setTempC ?: setTempC,
+        maxDefrostOn = newer.maxDefrostOn ?: maxDefrostOn,
+        steeringWheelHeater = if (newer.steeringWheelHeaterSupported == false) null
+            else newer.steeringWheelHeater ?: steeringWheelHeater,
+        steeringWheelHeaterSupported = newer.steeringWheelHeaterSupported ?: steeringWheelHeaterSupported,
+        seatHeaterLeft = if (newer.seatHeatersSupported == false) null else newer.seatHeaterLeft ?: seatHeaterLeft,
+        seatHeaterRight = if (newer.seatHeatersSupported == false) null else newer.seatHeaterRight ?: seatHeaterRight,
+        autoSeatClimateLeft = newer.autoSeatClimateLeft ?: autoSeatClimateLeft,
+        autoSeatClimateRight = newer.autoSeatClimateRight ?: autoSeatClimateRight,
+        seatHeatersSupported = newer.seatHeatersSupported ?: seatHeatersSupported,
+        autoSeatClimateSupported = newer.autoSeatClimateSupported ?: autoSeatClimateSupported,
+        climateKeeper = newer.climateKeeper ?: climateKeeper,
         chargePortOpen = newer.chargePortOpen ?: chargePortOpen,
         charging = newer.charging ?: charging,
         chargeLimitPct = newer.chargeLimitPct ?: chargeLimitPct,
@@ -151,6 +183,11 @@ fun VehicleCommand.stateCode(): String? = when (this) {
     is VehicleCommand.SetTemp -> "temp:$celsius"
     is VehicleCommand.SetChargeLimit -> "limit:$percent"
     is VehicleCommand.SetChargingAmps -> "amps:$amps"
+    is VehicleCommand.MaxDefrost -> if (on) "defrost" else "defrost-off"
+    is VehicleCommand.SteeringWheelHeater -> if (on) "wheel" else "wheel-off"
+    is VehicleCommand.SetSeatHeater -> "seat-${if (left) "l" else "r"}:$level"
+    is VehicleCommand.SetAutoSeatClimate -> "seat-${if (left) "l" else "r"}:${if (on) "auto" else "manual"}"
+    is VehicleCommand.SetClimateKeeper -> "keeper:${climateKeeperLabel(mode)}"
     VehicleCommand.WakeVehicle, VehicleCommand.FlashLights, VehicleCommand.Honk, VehicleCommand.UnlatchDriverDoor -> null
 }
 
@@ -192,6 +229,47 @@ private fun expectation(code: String): Expectation? = when (code) {
                 { it.copy(chargingAmps = want) },
             )
         }
+        code == "defrost" -> Expectation({ it.maxDefrostOn == true }, { it.copy(maxDefrostOn = true) })
+        code == "defrost-off" -> Expectation({ it.maxDefrostOn == false }, { it.copy(maxDefrostOn = false) })
+        code == "wheel" -> Expectation({ it.steeringWheelHeater == true }, { it.copy(steeringWheelHeater = true) })
+        code == "wheel-off" -> Expectation({ it.steeringWheelHeater == false }, { it.copy(steeringWheelHeater = false) })
+        code.startsWith("seat-l:") || code.startsWith("seat-r:") -> seatExpectation(code)
+        code.startsWith("keeper:") -> climateKeeperFromCode(code.removePrefix("keeper:"))?.let { want ->
+            Expectation({ it.climateKeeper == want }, { it.copy(climateKeeper = want) })
+        }
         else -> null
     }
+}
+
+private fun seatExpectation(code: String): Expectation? {
+    val left = code.startsWith("seat-l:")
+    val value = code.substringAfter(':')
+    if (value == "auto") {
+        return Expectation(
+            { if (left) it.autoSeatClimateLeft == true else it.autoSeatClimateRight == true },
+            {
+                if (left) it.copy(autoSeatClimateLeft = true) else it.copy(autoSeatClimateRight = true)
+            },
+        )
+    }
+    if (value == "manual") {
+        return Expectation(
+            { if (left) it.autoSeatClimateLeft == false else it.autoSeatClimateRight == false },
+            {
+                if (left) it.copy(autoSeatClimateLeft = false) else it.copy(autoSeatClimateRight = false)
+            },
+        )
+    }
+    val level = value.toIntOrNull() ?: return null
+    return Expectation(
+        {
+            val auto = if (left) it.autoSeatClimateLeft else it.autoSeatClimateRight
+            val heater = if (left) it.seatHeaterLeft else it.seatHeaterRight
+            auto != true && heater == level
+        },
+        {
+            if (left) it.copy(seatHeaterLeft = level, autoSeatClimateLeft = false)
+            else it.copy(seatHeaterRight = level, autoSeatClimateRight = false)
+        },
+    )
 }

@@ -12,7 +12,7 @@
   var COACH = {
     home: "Drag the car or tap the dots to switch. Hold any button until the ring fills.",
     charge: "Tapping + or − only changes the number and never wakes the car. Hold ✓ to send.",
-    climate: "Set a target, then hold the fan to turn climate on or off.",
+    climate: "Set a target, hold the fan, or try defrost, seats, wheel heat, Dog and Camp. Holds send; taps only change the number.",
     nearby: "Hold a command to arm it, then move the watch into range. Unlock is offered only while the car is locked."
   };
 
@@ -37,7 +37,12 @@
       portOpen: false,
       climateOn: false,
       insideC: 19.5,
-      setC: 21
+      setC: 21,
+      defrostOn: false,
+      wheelOn: false,
+      seatLeft: 0,
+      seatRight: 0,
+      keeper: "off"
     },
     {
       id: "3",
@@ -59,7 +64,12 @@
       portOpen: false,
       climateOn: true,
       insideC: 22,
-      setC: 20.5
+      setC: 20.5,
+      defrostOn: false,
+      wheelOn: true,
+      seatLeft: 2,
+      seatRight: 1,
+      keeper: "keep"
     }
   ];
 
@@ -159,6 +169,8 @@
       trunk: '<path d="M4 14.5h16M6.2 14.5l1.2-2.4A2 2 0 0 1 9.2 11h5.6a2 2 0 0 1 1.8 1.1l1.2 2.4"/><path d="M7 14.5V17M17 14.5V17"/><path d="M13.2 12.4h2.6"/>',
       port: '<path d="M9 8v3M15 8v3"/><path d="M8 11h8v3.2a4 4 0 0 1-8 0V11z"/><path d="M12 18.2V21"/>',
       fan: '<circle cx="12" cy="12" r="2.1"/><path d="M12 9.6c2.2-2.6 5.2-.6 4.2 1.6M14.4 12c2.6 2.2.6 5.2-1.6 4.2M12 14.4c-2.2 2.6-5.2.6-4.2-1.6M9.6 12c-2.6-2.2-.6-5.2 1.6-4.2"/>',
+      defrost: '<path d="M12 4v4M9.5 5.5 12 8l2.5-2.5"/><path d="M7 12c1.2-2.4 2.2-2.4 3.4 0M13.6 12c1.2-2.4 2.2-2.4 3.4 0"/><path d="M4 16c2-1 4-1 6 0s4 1 6 0 4-1 4 0"/>',
+      wheel: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.2"/><path d="M12 4.2v5.4M12 14.4v5.4M4.2 12h5.4M14.4 12h5.4"/>',
       check: '<path d="M5.5 12.5l4.2 4.2L18.5 7.5"/>',
       bolt: '<path d="M13 3L6 13h5l-1 8 8-11h-5l0-7z"/>',
       timer: '<circle cx="12" cy="13" r="6"/><path d="M12 10v3.2l2.2 1.4M9.5 4h5"/>'
@@ -283,8 +295,19 @@
       "</div>";
   }
 
+  function seatLabel(level) {
+    return level === 0 ? "Off" : String(level);
+  }
+
   function renderClimate(c) {
     var on = c.climateOn;
+    var keepers = ["off", "keep", "dog", "camp"];
+    var keeperButtons = keepers.map(function (mode) {
+      var label = mode.charAt(0).toUpperCase() + mode.slice(1);
+      return '<button type="button" class="keeper-chip" data-keeper="' + mode + '" data-on="' +
+        (c.keeper === mode ? "true" : "false") + '" aria-pressed="' + (c.keeper === mode ? "true" : "false") +
+        '">' + label + "</button>";
+    }).join("");
     return '<div class="climate">' +
       '<p class="kicker"' + (on ? ' data-on="true"' : "") + ">Climate · " + (on ? "On" : "Off") + "</p>" +
       '<p class="inside"><span class="inside-temp">' + tempText(c.insideC) + "</span><small>inside</small></p>" +
@@ -294,6 +317,16 @@
         '<button type="button" class="step" data-temp="0.5" aria-label="Raise target temperature">+</button>' +
       "</div>" +
       holdButton("climate", "fan", on ? "Turn off" : "Turn on", on, on ? "Hold to turn climate off" : "Hold to turn climate on") +
+      '<div class="winter">' +
+        '<div class="winter-holds">' +
+          holdButton("defrost", "defrost", "Defrost", c.defrostOn, c.defrostOn ? "Hold to turn max defrost off" : "Hold to turn max defrost on") +
+          holdButton("wheel", "wheel", "Wheel", c.wheelOn, c.wheelOn ? "Hold to turn heated wheel off" : "Hold to turn heated wheel on") +
+        "</div>" +
+        '<div class="seat-row"><span>Driver</span><button type="button" class="seat-chip" data-seat="left" aria-label="Cycle driver seat heat">' + seatLabel(c.seatLeft) + "</button></div>" +
+        '<div class="seat-row"><span>Pass.</span><button type="button" class="seat-chip" data-seat="right" aria-label="Cycle passenger seat heat">' + seatLabel(c.seatRight) + "</button></div>" +
+        '<p class="keeper-label">Keeper</p>' +
+        '<div class="keeper-row">' + keeperButtons + "</div>" +
+      "</div>" +
       "</div>";
   }
 
@@ -330,7 +363,8 @@
       default: throw new Error("Unknown screen " + ui.screen);
     }
     face.innerHTML = html;
-    face.classList.toggle("face-center", ui.screen === "nearby" || ui.screen === "climate" || ui.screen === "charge");
+    face.classList.toggle("face-center", ui.screen === "nearby" || ui.screen === "charge");
+    face.classList.toggle("face-climate", ui.screen === "climate");
     if (animate && motionOk()) {
       face.classList.remove("face-enter");
       void face.offsetWidth;
@@ -420,6 +454,22 @@
     paint(false);
   }
 
+  function cycleSeat(side) {
+    var c = car();
+    var key = side === "left" ? "seatLeft" : "seatRight";
+    c[key] = (c[key] + 1) % 4;
+    paint(false);
+    announce((side === "left" ? "Driver" : "Passenger") + " seat " + seatLabel(c[key]));
+  }
+
+  function setKeeper(mode) {
+    var c = car();
+    c.keeper = mode;
+    if (mode !== "off") c.climateOn = true;
+    paint(false);
+    announce("Keeper " + mode);
+  }
+
   function applyCharge() {
     var c = car();
     var parts = [];
@@ -454,6 +504,13 @@
       case "climate":
         c.climateOn = !c.climateOn;
         return c.climateOn ? "Climate on" : "Climate off";
+      case "defrost":
+        c.defrostOn = !c.defrostOn;
+        if (c.defrostOn) c.climateOn = true;
+        return c.defrostOn ? "Max defrost on" : "Max defrost off";
+      case "wheel":
+        c.wheelOn = !c.wheelOn;
+        return c.wheelOn ? "Heated wheel on" : "Heated wheel off";
       case "apply-charge":
         return applyCharge();
       default:
@@ -614,6 +671,10 @@
     if (lim) { adjustLimit(Number(lim.dataset.limit)); return; }
     var amp = event.target.closest("[data-amps]");
     if (amp) { adjustAmps(Number(amp.dataset.amps)); return; }
+    var seat = event.target.closest("[data-seat]");
+    if (seat) { cycleSeat(seat.dataset.seat); return; }
+    var keeper = event.target.closest("[data-keeper]");
+    if (keeper) { setKeeper(keeper.dataset.keeper); return; }
     if (event.target.closest("[data-cancel]")) {
       ui.armed = null;
       paint(false);

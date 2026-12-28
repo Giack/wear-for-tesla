@@ -66,6 +66,70 @@ sealed interface VehicleCommand {
         }
     }
 
+    /** Max Defrost (preconditioning max). The same payload is what Bluetooth and Fleet `signed_command` carry. */
+    data class MaxDefrost(val on: Boolean) : Infotainment() {
+        override fun action(builder: CarServer.VehicleAction.Builder) {
+            builder.setHvacSetPreconditioningMaxAction(
+                CarServer.HvacSetPreconditioningMaxAction.newBuilder().setOn(on),
+            )
+        }
+    }
+
+    /** Heated steering wheel on or off. */
+    data class SteeringWheelHeater(val on: Boolean) : Infotainment() {
+        override fun action(builder: CarServer.VehicleAction.Builder) {
+            builder.setHvacSteeringWheelHeaterAction(
+                CarServer.HvacSteeringWheelHeaterAction.newBuilder().setPowerOn(on),
+            )
+        }
+    }
+
+    /**
+     * Front seat heater level. [level] is 0 (off) through 3 (high).
+     * Left is the driver seat on a left-hand-drive car, matching the car's `seat_heater_left`.
+     */
+    data class SetSeatHeater(val left: Boolean, val level: Int) : Infotainment() {
+        override fun action(builder: CarServer.VehicleAction.Builder) {
+            val heat = CarServer.HvacSeatHeaterActions.HvacSeatHeaterAction.newBuilder()
+            when (level.coerceIn(0, 3)) {
+                0 -> heat.setSEATHEATEROFF(Common.Void.getDefaultInstance())
+                1 -> heat.setSEATHEATERLOW(Common.Void.getDefaultInstance())
+                2 -> heat.setSEATHEATERMED(Common.Void.getDefaultInstance())
+                else -> heat.setSEATHEATERHIGH(Common.Void.getDefaultInstance())
+            }
+            if (left) heat.setCARSEATFRONTLEFT(Common.Void.getDefaultInstance())
+            else heat.setCARSEATFRONTRIGHT(Common.Void.getDefaultInstance())
+            builder.setHvacSeatHeaterActions(
+                CarServer.HvacSeatHeaterActions.newBuilder().addHvacSeatHeaterAction(heat),
+            )
+        }
+    }
+
+    /** Auto seat climate for one front seat. */
+    data class SetAutoSeatClimate(val left: Boolean, val on: Boolean) : Infotainment() {
+        override fun action(builder: CarServer.VehicleAction.Builder) {
+            builder.setAutoSeatClimateAction(
+                CarServer.AutoSeatClimateAction.newBuilder().addCarseat(
+                    CarServer.AutoSeatClimateAction.CarSeat.newBuilder()
+                        .setOn(on)
+                        .setSeatPosition(
+                            if (left) CarServer.AutoSeatClimateAction.AutoSeatPosition_E.AutoSeatPosition_FrontLeft
+                            else CarServer.AutoSeatClimateAction.AutoSeatPosition_E.AutoSeatPosition_FrontRight,
+                        ),
+                ),
+            )
+        }
+    }
+
+    /** Climate Keeper: Off, Keep, Dog, or Camp. Modes are mutually exclusive on the car. */
+    data class SetClimateKeeper(val mode: ClimateKeeperMode) : Infotainment() {
+        override fun action(builder: CarServer.VehicleAction.Builder) {
+            builder.setHvacClimateKeeperAction(
+                CarServer.HvacClimateKeeperAction.newBuilder().setClimateKeeperAction(mode.proto),
+            )
+        }
+    }
+
     data class SetTemp(val celsius: Float) : Infotainment() {
         override fun action(builder: CarServer.VehicleAction.Builder) {
             builder.setHvacTemperatureAdjustmentAction(
@@ -176,6 +240,14 @@ sealed interface VehicleCommand {
 
     /** VCSEC closure move on the front driver door. A driver-role BLE key cannot authorize it. */
     data object UnlatchDriverDoor : Closure({ frontDriverDoor = Vcsec.ClosureMoveType_E.CLOSURE_MOVE_TYPE_OPEN })
+}
+
+/** Climate Keeper modes the car accepts. Keep is the proto's `On`; Camp is sent as Camp. */
+enum class ClimateKeeperMode(internal val proto: CarServer.HvacClimateKeeperAction.ClimateKeeperAction_E) {
+    OFF(CarServer.HvacClimateKeeperAction.ClimateKeeperAction_E.ClimateKeeperAction_Off),
+    KEEP(CarServer.HvacClimateKeeperAction.ClimateKeeperAction_E.ClimateKeeperAction_On),
+    DOG(CarServer.HvacClimateKeeperAction.ClimateKeeperAction_E.ClimateKeeperAction_Dog),
+    CAMP(CarServer.HvacClimateKeeperAction.ClimateKeeperAction_E.ClimateKeeperAction_Camp),
 }
 
 /** The car refused the command because of the key's role (`MESSAGEFAULT_ERROR_INSUFFICIENT_PRIVILEGES`). */

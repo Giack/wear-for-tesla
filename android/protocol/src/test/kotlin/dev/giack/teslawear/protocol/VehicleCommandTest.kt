@@ -111,6 +111,45 @@ class VehicleCommandTest {
         assertFalse(CommandResult.Ok.deniedForRole())
     }
 
+    @Test fun winterClimateCommandsEncodeHvacActions() {
+        val defrostOn = action(VehicleCommand.MaxDefrost(true))
+        assertEquals(Domain.INFOTAINMENT, VehicleCommand.MaxDefrost(true).domain)
+        assertTrue(defrostOn.hasHvacSetPreconditioningMaxAction())
+        assertEquals(true, defrostOn.hvacSetPreconditioningMaxAction.on)
+        assertEquals(false, action(VehicleCommand.MaxDefrost(false)).hvacSetPreconditioningMaxAction.on)
+
+        val wheel = action(VehicleCommand.SteeringWheelHeater(true))
+        assertTrue(wheel.hasHvacSteeringWheelHeaterAction())
+        assertEquals(true, wheel.hvacSteeringWheelHeaterAction.powerOn)
+        assertEquals(false, action(VehicleCommand.SteeringWheelHeater(false)).hvacSteeringWheelHeaterAction.powerOn)
+
+        val leftHigh = action(VehicleCommand.SetSeatHeater(left = true, level = 3)).hvacSeatHeaterActions
+        assertEquals(1, leftHigh.hvacSeatHeaterActionCount)
+        assertTrue(leftHigh.getHvacSeatHeaterAction(0).hasSEATHEATERHIGH())
+        assertTrue(leftHigh.getHvacSeatHeaterAction(0).hasCARSEATFRONTLEFT())
+        val rightOff = action(VehicleCommand.SetSeatHeater(left = false, level = 0)).hvacSeatHeaterActions.getHvacSeatHeaterAction(0)
+        assertTrue(rightOff.hasSEATHEATEROFF())
+        assertTrue(rightOff.hasCARSEATFRONTRIGHT())
+
+        val auto = action(VehicleCommand.SetAutoSeatClimate(left = true, on = true)).autoSeatClimateAction
+        assertEquals(1, auto.carseatCount)
+        assertEquals(true, auto.getCarseat(0).on)
+        assertEquals(
+            CarServer.AutoSeatClimateAction.AutoSeatPosition_E.AutoSeatPosition_FrontLeft,
+            auto.getCarseat(0).seatPosition,
+        )
+
+        ClimateKeeperMode.entries.forEach { mode ->
+            val keeper = action(VehicleCommand.SetClimateKeeper(mode))
+            assertTrue(keeper.hasHvacClimateKeeperAction())
+            assertEquals(mode.proto, keeper.hvacClimateKeeperAction.climateKeeperAction)
+        }
+        assertEquals(
+            CarServer.HvacClimateKeeperAction.ClimateKeeperAction_E.ClimateKeeperAction_Camp,
+            action(VehicleCommand.SetClimateKeeper(ClimateKeeperMode.CAMP)).hvacClimateKeeperAction.climateKeeperAction,
+        )
+    }
+
     @Test fun readsRequestStatusAndData() {
         assertEquals(Vcsec.InformationRequestType.INFORMATION_REQUEST_TYPE_GET_STATUS,
             Vcsec.UnsignedMessage.parseFrom(VehicleReads.vcsecStatusRequest()).informationRequest.informationRequestType)

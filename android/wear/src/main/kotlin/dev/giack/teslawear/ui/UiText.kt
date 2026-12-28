@@ -14,6 +14,7 @@ import dev.giack.teslawear.core.QuickAction
 import dev.giack.teslawear.core.RouteOutcome
 import dev.giack.teslawear.core.car.Paint
 import dev.giack.teslawear.core.setup.CarModel
+import dev.giack.teslawear.protocol.ClimateKeeperMode
 import dev.giack.teslawear.protocol.CommandResult
 import dev.giack.teslawear.protocol.VehicleCommand
 import java.time.Instant
@@ -101,6 +102,41 @@ fun commandText(command: VehicleCommand): UiText = when (command) {
     is VehicleCommand.SetChargeLimit -> text(R.string.command_set_charge_limit, command.percent)
     is VehicleCommand.SetChargingAmps -> text(R.string.command_set_charging_amps, command.amps)
     VehicleCommand.UnlatchDriverDoor -> text(R.string.command_unlatch_door)
+    is VehicleCommand.MaxDefrost -> text(if (command.on) R.string.command_defrost_on else R.string.command_defrost_off)
+    is VehicleCommand.SteeringWheelHeater -> text(if (command.on) R.string.command_wheel_on else R.string.command_wheel_off)
+    is VehicleCommand.SetSeatHeater -> text(
+        if (command.left) R.string.command_seat_left else R.string.command_seat_right,
+        seatLevelText(command.level),
+    )
+    is VehicleCommand.SetAutoSeatClimate -> text(
+        if (command.left) R.string.command_seat_left_auto else R.string.command_seat_right_auto,
+    )
+    is VehicleCommand.SetClimateKeeper -> text(keeperCommand(command.mode))
+}
+
+private fun seatLevelText(level: Int): UiText = text(
+    when (level) {
+        1 -> R.string.climate_seat_low
+        2 -> R.string.climate_seat_med
+        3 -> R.string.climate_seat_high
+        else -> R.string.climate_seat_off
+    },
+)
+
+@StringRes
+fun keeperCommand(mode: ClimateKeeperMode): Int = when (mode) {
+    ClimateKeeperMode.OFF -> R.string.command_keeper_off
+    ClimateKeeperMode.KEEP -> R.string.command_keeper_keep
+    ClimateKeeperMode.DOG -> R.string.command_keeper_dog
+    ClimateKeeperMode.CAMP -> R.string.command_keeper_camp
+}
+
+@StringRes
+fun keeperLabel(mode: ClimateKeeperMode): Int = when (mode) {
+    ClimateKeeperMode.OFF -> R.string.climate_keeper_off
+    ClimateKeeperMode.KEEP -> R.string.climate_keeper_keep
+    ClimateKeeperMode.DOG -> R.string.climate_keeper_dog
+    ClimateKeeperMode.CAMP -> R.string.climate_keeper_camp
 }
 
 fun temperatureText(celsius: Float): UiText = text(R.string.temperature, celsius)

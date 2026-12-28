@@ -45,6 +45,18 @@
     <string name="command_set_charge_limit">Charge limit %1$d%%</string>
     <string name="command_set_charging_amps">Charging current %1$d A</string>
     <string name="command_unlatch_door">Unlatch driver door</string>
+    <string name="command_defrost_on">Turn max defrost on</string>
+    <string name="command_defrost_off">Turn max defrost off</string>
+    <string name="command_wheel_on">Turn heated wheel on</string>
+    <string name="command_wheel_off">Turn heated wheel off</string>
+    <string name="command_seat_left">Driver seat %1$s</string>
+    <string name="command_seat_right">Passenger seat %1$s</string>
+    <string name="command_seat_left_auto">Driver seat auto</string>
+    <string name="command_seat_right_auto">Passenger seat auto</string>
+    <string name="command_keeper_off">Turn climate keeper off</string>
+    <string name="command_keeper_keep">Keep climate on</string>
+    <string name="command_keeper_dog">Turn dog mode on</string>
+    <string name="command_keeper_camp">Turn camp mode on</string>
     <string name="command_wake">Wake the car</string>
     <string name="hold_to_confirm_description">%1$s, hold to confirm</string>
 
@@ -109,6 +121,22 @@
     <string name="climate_raise">Raise temperature</string>
     <string name="climate_turn_on">Turn on</string>
     <string name="climate_turn_off">Turn off</string>
+    <string name="climate_winter">WINTER</string>
+    <string name="climate_defrost">Defrost</string>
+    <string name="climate_wheel">Wheel</string>
+    <string name="climate_seat_driver">Driver</string>
+    <string name="climate_seat_passenger">Pass.</string>
+    <string name="climate_seat_off">Off</string>
+    <string name="climate_seat_low">1</string>
+    <string name="climate_seat_med">2</string>
+    <string name="climate_seat_high">3</string>
+    <string name="climate_seat_auto">Auto</string>
+    <string name="climate_seat_cycle">%1$s seat heat, tap to change</string>
+    <string name="climate_keeper">Keeper</string>
+    <string name="climate_keeper_off">Off</string>
+    <string name="climate_keeper_keep">Keep</string>
+    <string name="climate_keeper_dog">Dog</string>
+    <string name="climate_keeper_camp">Camp</string>
 
     <!-- Confirmation screen (Tile and complications) -->
     <string name="confirm_state_age">state from %1$s</string>

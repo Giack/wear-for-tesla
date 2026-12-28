@@ -22,6 +22,9 @@ class NearbyCommandTest {
         VehicleCommand.VentWindows, VehicleCommand.CloseWindows, VehicleCommand.FlashLights, VehicleCommand.Honk,
         VehicleCommand.SentryOn, VehicleCommand.SentryOff, VehicleCommand.ChargeStart, VehicleCommand.ChargeStop,
         VehicleCommand.SetChargeLimit(80), VehicleCommand.SetChargingAmps(16),
+        VehicleCommand.MaxDefrost(true), VehicleCommand.SteeringWheelHeater(false),
+        VehicleCommand.SetSeatHeater(true, 2), VehicleCommand.SetAutoSeatClimate(false, true),
+        VehicleCommand.SetClimateKeeper(dev.giack.teslawear.protocol.ClimateKeeperMode.DOG),
         VehicleCommand.UnlatchDriverDoor,
     )
 

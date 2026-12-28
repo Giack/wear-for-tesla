@@ -47,8 +47,12 @@ You can check the new key on the car's screen under **Controls → Locks**.
 <figcaption>Commands</figcaption>
 </figure>
 <figure markdown="span">
-![Climate card with inside and set temperature](assets/screens/climate.png)
-<figcaption>Climate</figcaption>
+![Winter climate card with max defrost, heated wheel and front seat heat](assets/screens/climate.png)
+<figcaption>Winter</figcaption>
+</figure>
+<figure markdown="span">
+![Climate Keeper with Off, Keep, Dog and Camp](assets/screens/keeper.png)
+<figcaption>Keeper</figcaption>
 </figure>
 <figure markdown="span">
 ![Tile with quick actions](assets/screens/tile.png)
@@ -58,7 +62,8 @@ You can check the new key on the car's screen under **Controls → Locks**.
 
 - The home screen shows lock state, doors, trunk, frunk, battery, charge limit and climate whenever the car is within Bluetooth range (a few metres to a few tens of metres). A compact line under the status says **Bluetooth**, **Asleep** or **Offline** from the last observation. It does not invent a reading.
 - While the car is charging, **Limit** and **Current** appear under the battery to set the charge limit and the charging current. The limit moves from 50% to 100% in steps of 5. The current moves by 1 A, from 5 A up to the maximum the car reports, and never above 48 A. Tapping + or − only changes the number on the watch. Hold the check until the ring fills to send it. Looking at the numbers, or changing them, does not wake the car.
-- Commands work the same way. Hold the button until the ring fills to confirm. That covers lock, climate, sentry, frunk, trunk, charge port, start and stop charging, the charge limit, the charging current, windows, lights and horn.
+- The Climate card shows cabin temperature and the set point, then winter controls: **Max Defrost**, **heated steering wheel**, **front seats** (tap to cycle off / 1 / 2 / 3, or auto when the car reports it) and **Climate Keeper** (Off, Keep, Dog, Camp). Hold to send. If a climate reading says the car has no wheel heater or no seat heaters, those controls stay hidden. Until that reading arrives they stay available. Opening the card, or cycling a seat, does not wake the car.
+- Commands work the same way. Hold the button until the ring fills to confirm. That covers lock, climate, winter climate, sentry, frunk, trunk, charge port, start and stop charging, the charge limit, the charging current, windows, lights and horn.
 - When the car is out of range the app says **"Car out of Bluetooth range"**.
 - **When nearby** arms one command (open frunk, open or close trunk, lock, or unlock while the car is known locked) to be sent with the same BLE key the next time the car is in range. Unlock warns that it unlocks in Bluetooth range, and it disarms itself after it runs or the ten minutes run out. It needs no second pairing. See [When nearby](nearby.md).
 - **Find my car** needs Fleet mode. Bluetooth does not report where the car is parked, so the screen says so and does not wake the car. See [Fleet mode](fleet-mode.md#find-my-car).

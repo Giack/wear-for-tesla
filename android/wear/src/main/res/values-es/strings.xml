@@ -37,6 +37,18 @@
     <string name="command_set_charge_limit">Límite de carga %1$d%%</string>
     <string name="command_set_charging_amps">Corriente de carga %1$d A</string>
     <string name="command_unlatch_door">Abrir la puerta del conductor</string>
+    <string name="command_defrost_on">Activar deshielo máximo</string>
+    <string name="command_defrost_off">Desactivar deshielo máximo</string>
+    <string name="command_wheel_on">Encender volante calefactado</string>
+    <string name="command_wheel_off">Apagar volante calefactado</string>
+    <string name="command_seat_left">Asiento conductor %1$s</string>
+    <string name="command_seat_right">Asiento pasajero %1$s</string>
+    <string name="command_seat_left_auto">Asiento conductor auto</string>
+    <string name="command_seat_right_auto">Asiento pasajero auto</string>
+    <string name="command_keeper_off">Desactivar climate keeper</string>
+    <string name="command_keeper_keep">Mantener el clima</string>
+    <string name="command_keeper_dog">Activar modo perro</string>
+    <string name="command_keeper_camp">Activar modo campamento</string>
     <string name="command_wake">Despertar el auto</string>
     <string name="hold_to_confirm_description">%1$s, mantén pulsado para confirmar</string>
 
@@ -101,6 +113,22 @@
     <string name="climate_raise">Subir la temperatura</string>
     <string name="climate_turn_on">Encender</string>
     <string name="climate_turn_off">Apagar</string>
+    <string name="climate_winter">INVIERNO</string>
+    <string name="climate_defrost">Deshielo</string>
+    <string name="climate_wheel">Volante</string>
+    <string name="climate_seat_driver">Cond.</string>
+    <string name="climate_seat_passenger">Pas.</string>
+    <string name="climate_seat_off">Off</string>
+    <string name="climate_seat_low">1</string>
+    <string name="climate_seat_med">2</string>
+    <string name="climate_seat_high">3</string>
+    <string name="climate_seat_auto">Auto</string>
+    <string name="climate_seat_cycle">Asiento %1$s, toca para cambiar</string>
+    <string name="climate_keeper">Keeper</string>
+    <string name="climate_keeper_off">Off</string>
+    <string name="climate_keeper_keep">Keep</string>
+    <string name="climate_keeper_dog">Dog</string>
+    <string name="climate_keeper_camp">Camp</string>
 
     <!-- Confirmation screen (Tile and complications) -->
     <string name="confirm_state_age">estado de %1$s</string>

@@ -5,6 +5,7 @@ import dev.giack.teslawear.core.ConnectionStatus
 import dev.giack.teslawear.core.Snapshot
 import dev.giack.teslawear.core.chargeDoneAt
 import dev.giack.teslawear.core.setup.CarModel
+import dev.giack.teslawear.protocol.ClimateKeeperMode
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
@@ -36,11 +37,29 @@ object VehicleDataMapper {
             climateOn = climate?.bool("is_climate_on"),
             insideTempC = climate?.double("inside_temp")?.toFloat(),
             setTempC = climate?.double("driver_temp_setting")?.toFloat(),
+            maxDefrostOn = climate?.let(::maxDefrostOn),
+            steeringWheelHeater = climate?.bool("steering_wheel_heater"),
+            steeringWheelHeaterSupported = climateSupport(climate, "steering_wheel_heater"),
+            seatHeaterLeft = climate?.int("seat_heater_left"),
+            seatHeaterRight = climate?.int("seat_heater_right"),
+            autoSeatClimateLeft = climate?.bool("auto_seat_climate_left"),
+            autoSeatClimateRight = climate?.bool("auto_seat_climate_right"),
+            seatHeatersSupported = when {
+                climate == null -> null
+                climate.containsKey("seat_heater_left") || climate.containsKey("seat_heater_right") -> true
+                else -> false
+            },
+            autoSeatClimateSupported = when {
+                climate == null -> null
+                climate.containsKey("auto_seat_climate_left") || climate.containsKey("auto_seat_climate_right") -> true
+                else -> false
+            },
+            climateKeeper = climate?.let(::climateKeeper),
             chargePortOpen = charge?.bool("charge_port_door_open"),
             charging = charging,
             chargeLimitPct = charge?.int("charge_limit_soc"),
             // Fleet's minutes_to_full_charge counts to the charge limit, not to 100%.
-            chargeDoneAtMs = if (charging == true) chargeDoneAt(charge?.int("minutes_to_full_charge"), nowMs) else null,
+            chargeDoneAtMs = if (charging == true) chargeDoneAt(charge.int("minutes_to_full_charge"), nowMs) else null,
             // The request is the setting the user changes. charging_amps is only what the car is drawing.
             chargingAmps = charge?.int("charge_current_request") ?: charge?.int("charging_amps"),
             chargingAmpsMax = charge?.int("charge_current_request_max"),
@@ -78,6 +97,40 @@ object VehicleDataMapper {
         "Grey" in tesla || "Gray" in tesla || "MidnightSilver" in tesla -> "GREY"
         "Silver" in tesla -> "SILVER"
         else -> tesla
+    }
+
+    /** Null when climate was not in the read; false when the climate object omitted [key]. */
+    private fun climateSupport(climate: JsonObject?, key: String): Boolean? = when {
+        climate == null -> null
+        climate.containsKey(key) -> true
+        else -> false
+    }
+
+    private fun maxDefrostOn(climate: JsonObject): Boolean? {
+        climate.int("defrost_mode")?.let { return it == 2 }
+        climate.string("defrost_mode")?.let { mode ->
+            return mode.equals("Max", ignoreCase = true) || mode == "2"
+        }
+        return climate.bool("is_front_defroster_on")
+    }
+
+    private fun climateKeeper(climate: JsonObject): ClimateKeeperMode? {
+        climate.string("climate_keeper_mode")?.lowercase()?.let { mode ->
+            return when (mode) {
+                "off" -> ClimateKeeperMode.OFF
+                "on", "keep" -> ClimateKeeperMode.KEEP
+                "dog" -> ClimateKeeperMode.DOG
+                "camp", "party" -> ClimateKeeperMode.CAMP
+                else -> null
+            }
+        }
+        return when (climate.int("climate_keeper_mode")) {
+            0 -> ClimateKeeperMode.OFF
+            1 -> ClimateKeeperMode.KEEP
+            2 -> ClimateKeeperMode.DOG
+            3 -> ClimateKeeperMode.CAMP
+            else -> null
+        }
     }
 
     private fun JsonObject.obj(key: String) = this[key] as? JsonObject
