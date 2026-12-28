@@ -126,7 +126,10 @@ class StatusRefresherTest {
         val cloud = FakeCloud()
         val result = refresher(FakeBle(), cloud, store).refresh(RefreshTrigger.APP_OPEN)
         // Fleet API has no data for a sleeping car: the stored data stays, with its age, marked asleep.
-        assertEquals(snap(batteryPct = 50, updatedAtMs = 1).copy(asleep = true, checkedAtMs = now), result)
+        assertEquals(
+            snap(batteryPct = 50, updatedAtMs = 1).copy(asleep = true, checkedAtMs = now, connection = ConnectionStatus.ASLEEP),
+            result,
+        )
         assertEquals(result, store.snapshot)
         assertEquals(0, cloud.api.wakes)
     }
@@ -146,7 +149,10 @@ class StatusRefresherTest {
         val store = MemorySnapshots(snap(batteryPct = 50, updatedAtMs = 1))
         val result = refresher(FakeBle(), cloud, store).refresh(RefreshTrigger.MANUAL)!!
         // Checked when the wake attempt gave up, after the waiting.
-        assertEquals(snap(batteryPct = 50, updatedAtMs = 1).copy(asleep = true), result.copy(checkedAtMs = null))
+        assertEquals(
+            snap(batteryPct = 50, updatedAtMs = 1).copy(asleep = true, connection = ConnectionStatus.ASLEEP),
+            result.copy(checkedAtMs = null),
+        )
         assertTrue(result.checkedAtMs!! > now)
         assertEquals(1, cloud.api.dataCalls)
     }
@@ -254,7 +260,10 @@ class StatusRefresherTest {
     @Test fun backgroundInBluetoothModeOnlyTriesBluetooth() = runTest {
         val store = MemorySnapshots(snap(batteryPct = 50, updatedAtMs = 1))
         val result = StatusRefresher(FakeBle(), null, meter, store, nowMs = { now }).refresh(RefreshTrigger.BACKGROUND)
-        assertEquals(snap(batteryPct = 50, updatedAtMs = 1), result)
+        assertEquals(
+            snap(batteryPct = 50, updatedAtMs = 1).copy(connection = ConnectionStatus.OFFLINE, checkedAtMs = now),
+            result,
+        )
     }
 
     // A wake or a command makes the stored fields stale even when the last check was moments ago.

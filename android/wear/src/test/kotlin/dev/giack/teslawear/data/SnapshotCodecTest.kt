@@ -1,6 +1,7 @@
 package dev.giack.teslawear.data
 
 import dev.giack.teslawear.core.Channel
+import dev.giack.teslawear.core.ConnectionStatus
 import dev.giack.teslawear.core.Snapshot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -14,7 +15,7 @@ class SnapshotCodecTest {
             chargingAmps = 16, chargingAmpsMax = 32, sentryOn = true, windowsOpen = false, trunkOpen = true, frunkOpen = true,
             latitude = 45.4642, longitude = 9.19, asleep = true,
             updatedAtMs = 1_792_238_400_000L, checkedAtMs = 1_792_238_500_000L, actedAtMs = 1_792_238_600_000L, pendingCommand = "unlock",
-            channel = Channel.BLE,
+            channel = Channel.BLE, connection = ConnectionStatus.BLUETOOTH,
         )
         assertEquals(s, SnapshotCodec.decode(SnapshotCodec.encode(s)))
     }

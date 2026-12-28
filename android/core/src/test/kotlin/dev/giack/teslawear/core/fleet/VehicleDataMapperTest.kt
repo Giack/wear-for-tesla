@@ -1,6 +1,7 @@
 package dev.giack.teslawear.core.fleet
 
 import dev.giack.teslawear.core.Channel
+import dev.giack.teslawear.core.ConnectionStatus
 import dev.giack.teslawear.core.setup.CarModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,6 +21,8 @@ class VehicleDataMapperTest {
         assertEquals(false, s.trunkOpen)
         assertEquals(42, s.updatedAtMs)
         assertEquals(Channel.CLOUD, s.channel)
+        assertEquals(ConnectionStatus.ONLINE, s.connection)
+        assertEquals(null, s.connection?.takeIf { it.name.contains("WIFI") || it.name.contains("CELL") })
     }
 
     @Test fun sentryModeMapsFromVehicleState() {

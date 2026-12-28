@@ -4,6 +4,8 @@ import dev.giack.teslawear.R
 import dev.giack.teslawear.core.Age
 import dev.giack.teslawear.core.Channel
 import dev.giack.teslawear.core.ChargeAdjust
+import dev.giack.teslawear.core.ConnectionStatus
+import dev.giack.teslawear.core.connectionStatus
 import dev.giack.teslawear.core.CommandFollowUp
 import dev.giack.teslawear.core.Progress
 import dev.giack.teslawear.core.QuickAction
@@ -51,6 +53,8 @@ data class HomeUi(
     val fleetMode: Boolean = false,
     /** Account name of the active car, when Tesla has one. */
     val carName: String? = null,
+    /** Observed link: Bluetooth, Online, Asleep, or Offline. Null when there is no snapshot. */
+    val connection: UiText? = null,
 )
 
 /** Fleet API spending this month against the user's budget. */
@@ -227,6 +231,7 @@ class HomeController(
             usageTone = u?.level ?: BudgetLevel.OK,
             fleetMode = u != null,
             carName = carName()?.takeIf { it.isNotBlank() },
+            connection = s?.let { text(connectionLabel(it.connectionStatus())) },
         )
     }
 
@@ -247,4 +252,11 @@ class HomeController(
         const val MIN_TEMP = 15.0f
         const val MAX_TEMP = 28.0f
     }
+}
+
+private fun connectionLabel(status: ConnectionStatus): Int = when (status) {
+    ConnectionStatus.BLUETOOTH -> R.string.connection_bluetooth
+    ConnectionStatus.ONLINE -> R.string.connection_online
+    ConnectionStatus.ASLEEP -> R.string.connection_asleep
+    ConnectionStatus.OFFLINE -> R.string.connection_offline
 }

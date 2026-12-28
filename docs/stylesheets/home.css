@@ -673,6 +673,13 @@ body:has(.product) .md-main__inner {
   line-height: 1.15;
 }
 
+.link-status {
+  margin: 2px 0 0;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: #8eb0ff;
+}
+
 .ble-tag {
   font-style: normal;
   font-size: 8.5px;

@@ -4,6 +4,7 @@ import com.tesla.generated.carserver.server.CarServer
 import com.tesla.generated.carserver.vehicle.Vehicle
 import com.tesla.generated.vcsec.Vcsec
 import dev.giack.teslawear.core.Channel
+import dev.giack.teslawear.core.ConnectionStatus
 import dev.giack.teslawear.core.Snapshot
 import dev.giack.teslawear.core.chargeDoneAt
 import kotlin.math.roundToInt
@@ -31,6 +32,7 @@ object BleStatusMapper {
             asleep = isAsleep(status),
             updatedAtMs = nowMs,
             channel = Channel.BLE,
+            connection = ConnectionStatus.BLUETOOTH,
         )
     }
 
@@ -77,6 +79,7 @@ object BleStatusMapper {
             frunkOpen = if (closures.hasDoorOpenTrunkFront()) closures.doorOpenTrunkFront else null,
             updatedAtMs = nowMs,
             channel = Channel.BLE,
+            connection = ConnectionStatus.BLUETOOTH,
         )
     }
 

@@ -6,7 +6,7 @@ Set up [Bluetooth mode](bluetooth-mode.md) first: Fleet mode adds to it, it does
 
 ## What changes
 
-- State and commands work from anywhere. When the car is near, commands still go over Bluetooth, which is faster and free. Sentry, start/stop charging, the charge limit and the charging current are among them. The limit and the current are not sent, and a sleeping car is not woken, until you hold to confirm.
+- State and commands work from anywhere. When the car is near, commands still go over Bluetooth, which is faster and free. Home and the Connection complication show **Bluetooth**, **Online**, **Asleep** or **Offline** from that last observation. They do not split Online into Wi-Fi or cellular: the Fleet payload does not report that reliably. Sentry, start/stop charging, the charge limit and the charging current are among them. The limit and the current are not sent, and a sleeping car is not woken, until you hold to confirm.
 - Unlatching the driver door always uses the Fleet API, even next to the car. The Bluetooth key has the driver role, and the car answers `MESSAGEFAULT_ERROR_INSUFFICIENT_PRIVILEGES` for that command. With Fleet mode off, the watch says the command needs Fleet mode.
 - The app learns the car's real model, paint and wheels, replacing what you picked.
 - The app finds your Fleet API region (North America, Europe, …) after you sign in.

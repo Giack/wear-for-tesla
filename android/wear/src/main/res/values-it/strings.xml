@@ -59,6 +59,11 @@
     <string name="home_unreachable_now">Auto non raggiungibile ora</string>
     <string name="home_updated">aggiornato %1$s</string>
     <string name="home_asleep">auto in sospensione · dati di %1$s</string>
+    <string name="connection_bluetooth">Bluetooth</string>
+    <string name="connection_online">Online</string>
+    <string name="connection_asleep">Sospesa</string>
+    <string name="connection_offline">Offline</string>
+    <string name="connection_description">Connessione auto, %1$s</string>
     <string name="home_usage">API: %1$.2f $ / %2$.0f $</string>
     <string name="home_settings">Impostazioni</string>
     <string name="find_car_open">Trova l\'auto</string>
@@ -129,6 +134,12 @@
     <string name="complication_unlocked">Aperta</string>
     <string name="complication_no_data">Nessun dato</string>
     <string name="complication_asleep">In sospensione</string>
+    <string name="complication_connection_label">Connessione</string>
+    <string name="complication_connection_description">Connessione, %1$s</string>
+    <string name="complication_connection_bluetooth">BLE</string>
+    <string name="complication_connection_online">Online</string>
+    <string name="complication_connection_asleep">Sosp.</string>
+    <string name="complication_connection_offline">Offline</string>
     <!-- Closures complication and the frunk, trunk, port and charging shortcuts. -->
     <string name="complication_open">Aperto</string>
     <string name="complication_closed">Chiuso</string>

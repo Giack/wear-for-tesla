@@ -65,15 +65,28 @@ class StatusRefresher(
                 if (current != null && nowMs() - current.lastCheckMs < TILE_STALE_MS) null else knownCarViaBle()
             RefreshTrigger.CONFIRM_SCREEN -> withTimeoutOrNull(CONFIRM_BUDGET_MS) { viaBle(CONFIRM_BUDGET_MS) }
             RefreshTrigger.APP_OPEN ->
-                viaBle(BLE_PROBE_MS) ?: if (current != null && appOpenIsFresh(current)) null else viaCloud(current)
+                viaBle(BLE_PROBE_MS) ?: if (current != null && appOpenIsFresh(current)) null
+                else cloudOrOffline(current)
             RefreshTrigger.MANUAL -> viaBle(MANUAL_BLE_PROBE_MS) ?: viaCloud(current, wake = true)
             RefreshTrigger.BACKGROUND ->
                 if (current != null && nowMs() - current.lastCheckMs < BACKGROUND_FRESH_MS) null
-                else knownCarViaBle() ?: viaCloud(current)
+                else knownCarViaBle() ?: cloudOrOffline(current)
             RefreshTrigger.AFTER_COMMAND -> null
         }
         if (read == null) return current
         return publish(current, read, onUpdate)
+    }
+
+    /**
+     * BLE missed and Fleet did not answer. Keep the stored fields and record Offline.
+     * Does not wake the car and does not invent a radio.
+     */
+    private suspend fun markOffline(current: Snapshot?): Snapshot? {
+        val stored = current ?: store.load() ?: return null
+        if (stored.connection == ConnectionStatus.OFFLINE) return stored
+        val offline = stored.copy(connection = ConnectionStatus.OFFLINE, checkedAtMs = nowMs())
+        store.save(offline)
+        return offline
     }
 
     /**
@@ -139,7 +152,21 @@ class StatusRefresher(
         val hit = cloudRead(wake = wake, preserveAwake = false)
     ) {
         is CloudHit.Data -> hit.snapshot
-        else -> if (!wake && hit is CloudHit.Asleep) current?.copy(asleep = true, checkedAtMs = nowMs()) else null
+        else -> if (!wake && hit is CloudHit.Asleep) {
+            current?.copy(asleep = true, checkedAtMs = nowMs(), connection = ConnectionStatus.ASLEEP)
+        } else {
+            null
+        }
+    }
+
+    /**
+     * Fleet read after Bluetooth missed. A billed skip (budget) leaves the stored link alone.
+     * A failed or missing Fleet answer records Offline. Never wakes.
+     */
+    private suspend fun cloudOrOffline(current: Snapshot?): Snapshot? {
+        if (cloud == null) return markOffline(current)
+        if (meter.level() == BudgetLevel.EXHAUSTED) return null
+        return viaCloud(current) ?: markOffline(current)
     }
 
     private suspend fun cloudRead(wake: Boolean, preserveAwake: Boolean): CloudHit {
@@ -167,7 +194,8 @@ class StatusRefresher(
     }
 
     private fun markAsleep(current: Snapshot?): CloudHit =
-        current?.copy(asleep = true, checkedAtMs = nowMs())?.let { CloudHit.Data(it) } ?: CloudHit.Empty
+        current?.copy(asleep = true, checkedAtMs = nowMs(), connection = ConnectionStatus.ASLEEP)
+            ?.let { CloudHit.Data(it) } ?: CloudHit.Empty
 
     private suspend fun publish(current: Snapshot?, read: Snapshot, onUpdate: (Snapshot) -> Unit): Snapshot {
         val merged = current?.mergedWith(read) ?: read
@@ -186,9 +214,14 @@ class StatusRefresher(
                 read.updatedAtMs >= current.actedAtMs -> merged.copy(actedAtMs = null)
             else -> merged
         }
-        store.save(settled)
-        onUpdate(settled)
-        return settled
+        val observed = when (read.connection) {
+            ConnectionStatus.ASLEEP, ConnectionStatus.OFFLINE ->
+                settled.copy(connection = read.connection, asleep = read.asleep ?: settled.asleep)
+            ConnectionStatus.BLUETOOTH, ConnectionStatus.ONLINE, null -> settled.withObservedConnection()
+        }
+        store.save(observed)
+        onUpdate(observed)
+        return observed
     }
 
     private sealed interface CloudHit {
