@@ -25,6 +25,7 @@ import androidx.wear.compose.material3.TextButton
 import dev.giack.teslawear.R
 import dev.giack.teslawear.core.QuickAction
 import dev.giack.teslawear.core.TileCommands
+import dev.giack.teslawear.core.TileSlot
 import dev.giack.teslawear.graph
 import dev.giack.teslawear.ui.theme.TeslaColors
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,12 +35,12 @@ import kotlinx.coroutines.flow.StateFlow
 class TileCommandsViewModel(app: Application) : AndroidViewModel(app) {
     private val graph = app.graph
     private val _selected = MutableStateFlow(graph.tileCommands.selected())
-    val selected: StateFlow<List<QuickAction>> = _selected
+    val selected: StateFlow<List<TileSlot>> = _selected
 
-    fun toggle(action: QuickAction) = change { graph.tileCommands.toggle(action) }
+    fun toggle(slot: TileSlot) = change { graph.tileCommands.toggle(slot) }
     fun move(index: Int, delta: Int) = change { graph.tileCommands.move(index, index + delta) }
 
-    private fun change(block: () -> List<QuickAction>) {
+    private fun change(block: () -> List<TileSlot>) {
         val next = block()
         if (next == _selected.value) return
         _selected.value = next
@@ -76,12 +77,12 @@ fun TileCommandsScreen(vm: TileCommandsViewModel = viewModel()) {
                     )
                 }
             }
-            selected.forEachIndexed { index, action ->
+            selected.forEachIndexed { index, slot ->
                 item {
                     Text(
-                        stringResource(R.string.tile_settings_slot, index + 1, actionLabel(action)),
+                        stringResource(R.string.tile_settings_slot, index + 1, slotLabel(slot)),
                         textAlign = TextAlign.Center,
-                        color = if (action.requiresFleet) TeslaColors.Amber else TeslaColors.Ink,
+                        color = if ((slot as? TileSlot.Action)?.action?.requiresFleet == true) TeslaColors.Amber else TeslaColors.Ink,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -98,7 +99,7 @@ fun TileCommandsScreen(vm: TileCommandsViewModel = viewModel()) {
                             modifier = Modifier.weight(1f),
                         ) { Text(stringResource(R.string.tile_move_down), maxLines = 1, fontSize = 12.sp) }
                         TextButton(
-                            onClick = { vm.toggle(action) },
+                            onClick = { vm.toggle(slot) },
                             modifier = Modifier.weight(1f),
                         ) { Text(stringResource(R.string.tile_remove), maxLines = 1, fontSize = 12.sp) }
                     }
@@ -116,11 +117,23 @@ fun TileCommandsScreen(vm: TileCommandsViewModel = viewModel()) {
                     )
                 }
             }
+            if (TileSlot.Voice !in selected) {
+                item {
+                    Button(
+                        onClick = { vm.toggle(TileSlot.Voice) },
+                        enabled = !full,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.action_voice), maxLines = 1, color = TeslaColors.Ink)
+                    }
+                }
+            }
             QuickAction.entries.forEach { action ->
-                if (action !in selected) {
+                val slot = TileSlot.Action(action)
+                if (slot !in selected) {
                     item {
                         Button(
-                            onClick = { vm.toggle(action) },
+                            onClick = { vm.toggle(slot) },
                             enabled = !full,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -135,6 +148,12 @@ fun TileCommandsScreen(vm: TileCommandsViewModel = viewModel()) {
             }
         }
     }
+}
+
+@Composable
+private fun slotLabel(slot: TileSlot): String = when (slot) {
+    TileSlot.Voice -> stringResource(R.string.action_voice)
+    is TileSlot.Action -> actionLabel(slot.action)
 }
 
 @Composable

@@ -16,24 +16,28 @@ import dev.giack.teslawear.confirm.ConfirmActivity
 import dev.giack.teslawear.core.Channel
 import dev.giack.teslawear.core.QuickAction
 import dev.giack.teslawear.core.Snapshot
+import dev.giack.teslawear.core.TileCommands
+import dev.giack.teslawear.core.TileSlot
 import dev.giack.teslawear.core.setup.CarModel
 import dev.giack.teslawear.core.usage.BudgetLevel
-import dev.giack.teslawear.core.TileCommands
 import dev.giack.teslawear.ui.MainActivity
 import dev.giack.teslawear.ui.UiText
 import dev.giack.teslawear.ui.actionActive
 import dev.giack.teslawear.ui.actionName
 import dev.giack.teslawear.ui.modelName
 import dev.giack.teslawear.ui.text
+import dev.giack.teslawear.voice.VoiceActivity
 import kotlin.math.roundToInt
 
 data class TileButton(
-    val action: QuickAction,
+    val slot: TileSlot,
     @StringRes val label: Int,
     val active: Boolean,
     /** Driver-door unlatch: the Tile marks it, and the command still goes through the usual confirmation. */
     val fleetOnly: Boolean = false,
-)
+) {
+    val action: QuickAction? get() = (slot as? TileSlot.Action)?.action
+}
 
 /** [chip] is the channel of the last reading, null before the first one. */
 data class TileModel(
@@ -55,7 +59,7 @@ fun buildTileModel(
     nowMs: Long,
     meterLevel: BudgetLevel,
     model: CarModel? = null,
-    commands: List<QuickAction> = TileCommands.DEFAULT,
+    commands: List<TileSlot> = TileCommands.DEFAULT,
     carName: String? = null,
 ): TileModel {
     val s = snapshot
@@ -72,8 +76,13 @@ fun buildTileModel(
         title = modelName(model),
         chip = when (s?.channel) { Channel.BLE -> R.string.channel_ble; Channel.CLOUD -> R.string.channel_cloud; null -> null },
         line = line,
-        buttons = TileCommands.sanitize(commands).map { action ->
-            TileButton(action, tileLabel(action, s), actionActive(action, s), action.requiresFleet)
+        buttons = TileCommands.sanitize(commands).map { slot ->
+            when (slot) {
+                TileSlot.Voice -> TileButton(slot, R.string.action_voice, active = false)
+                is TileSlot.Action -> TileButton(
+                    slot, tileLabel(slot.action, s), actionActive(slot.action, s), slot.action.requiresFleet,
+                )
+            }
         },
         carName = carName?.takeIf { it.isNotBlank() },
     )
@@ -91,6 +100,7 @@ private fun tileLabel(action: QuickAction, snapshot: Snapshot?): Int = when (act
 
 internal object TileIds {
     const val CAR = "car"
+    const val VOICE = "ic_mic"
     fun icon(action: QuickAction, locked: Boolean?) = when (action) {
         QuickAction.LOCK -> if (locked == false) "ic_unlock" else "ic_lock"
         QuickAction.CLIMATE -> "ic_fan"
@@ -103,6 +113,11 @@ internal object TileIds {
         QuickAction.SENTRY -> "ic_sentry"
         QuickAction.CHARGING -> "ic_battery"
         QuickAction.UNLATCH_DOOR -> "ic_door"
+    }
+
+    fun icon(slot: TileSlot, locked: Boolean?) = when (slot) {
+        TileSlot.Voice -> VOICE
+        is TileSlot.Action -> icon(slot.action, locked)
     }
 
     /** Every id [icon] can return, so the Tile service registers the matching drawable. */
@@ -119,6 +134,7 @@ internal object TileIds {
         "ic_sentry" to R.drawable.ic_sentry,
         "ic_battery" to R.drawable.ic_battery,
         "ic_door" to R.drawable.ic_door,
+        VOICE to R.drawable.ic_mic,
     )
 }
 
@@ -147,7 +163,7 @@ fun carTileLayout(context: Context, model: TileModel, locked: Boolean?): LayoutE
     val buttons = LayoutElementBuilders.Row.Builder().apply {
         model.buttons.forEachIndexed { i, b ->
             if (i > 0) addContent(LayoutElementBuilders.Spacer.Builder().setWidth(dp(4f)).build())
-            addContent(button(context, b, TileIds.icon(b.action, locked)))
+            addContent(button(context, b, TileIds.icon(b.slot, locked)))
         }
     }.build()
     val column = LayoutElementBuilders.Column.Builder()
@@ -182,8 +198,8 @@ private fun button(context: Context, b: TileButton, iconId: String): LayoutEleme
                         .build(),
                 )
                 .setClickable(
-                    ModifiersBuilders.Clickable.Builder().setId(b.action.name)
-                        .setOnClick(launch(context, ConfirmActivity::class.java.name, b.action)).build(),
+                    ModifiersBuilders.Clickable.Builder().setId(b.slot.code)
+                        .setOnClick(launchSlot(context, b.slot)).build(),
                 )
                 .setSemantics(ModifiersBuilders.Semantics.Builder().setContentDescription(label).build())
                 .build(),
@@ -218,6 +234,11 @@ private fun text(value: String, size: Float, color: Int): LayoutElement = Layout
 private fun clickable(id: String, action: ActionBuilders.Action) = ModifiersBuilders.Modifiers.Builder()
     .setClickable(ModifiersBuilders.Clickable.Builder().setId(id).setOnClick(action).build())
     .build()
+
+private fun launchSlot(context: Context, slot: TileSlot): ActionBuilders.LaunchAction = when (slot) {
+    TileSlot.Voice -> launch(context, VoiceActivity::class.java.name, null)
+    is TileSlot.Action -> launch(context, ConfirmActivity::class.java.name, slot.action)
+}
 
 private fun launch(context: Context, className: String, action: QuickAction?): ActionBuilders.LaunchAction {
     val activity = ActionBuilders.AndroidActivity.Builder().setPackageName(context.packageName).setClassName(className)

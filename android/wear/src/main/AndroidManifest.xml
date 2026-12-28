@@ -16,6 +16,13 @@
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Speech recognition is the system activity: no RECORD_AUDIO. Queries keep the recognizer visible on API 30+. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
+
     <application
         android:name=".TeslaApp"
         android:allowBackup="false"
@@ -36,12 +43,38 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
         <activity
             android:name=".confirm.ConfirmActivity"
             android:exported="true"
             android:excludeFromRecents="true"
             android:taskAffinity="dev.giack.teslawear.confirm" />
+        <!-- Voice, deep links and automation intents. Opening this activity never wakes the car. -->
+        <activity
+            android:name=".voice.VoiceActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/voice_open"
+            android:taskAffinity="dev.giack.teslawear.voice">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="wearfortesla" android:host="voice" />
+                <data android:scheme="wearfortesla" android:host="command" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="dev.giack.teslawear.action.VOICE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="dev.giack.teslawear.action.COMMAND" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
 
         <service
             android:name=".tile.CarTileService"

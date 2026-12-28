@@ -8,8 +8,10 @@ import dev.giack.teslawear.core.SendResult
 import dev.giack.teslawear.core.isNearbySafe
 import dev.giack.teslawear.core.CommandFollowUp
 import dev.giack.teslawear.core.Progress
+import dev.giack.teslawear.core.Age
 import dev.giack.teslawear.core.QuickAction
 import dev.giack.teslawear.core.RefreshTrigger
+import dev.giack.teslawear.core.ResolvedAction
 import dev.giack.teslawear.core.RouteOutcome
 import dev.giack.teslawear.core.Snapshot
 import dev.giack.teslawear.core.ToggleResolver
@@ -47,6 +49,8 @@ data class ConfirmUi(
 class ConfirmController(
     private val action: QuickAction,
     private val snapshot: suspend () -> Snapshot?,
+    /** When set, the screen sends this command instead of resolving [action] as a toggle. */
+    private val explicit: VehicleCommand? = null,
     private val refresh: suspend (RefreshTrigger) -> Snapshot?,
     private val execute: suspend (VehicleCommand, (Progress) -> Unit) -> RouteOutcome,
     private val afterCommand: () -> Unit,
@@ -70,7 +74,11 @@ class ConfirmController(
         } catch (_: AuthRequiredException) {
             snapshot()
         }
-        val resolved = ToggleResolver.resolve(action, current, nowMs())
+        val resolved = if (explicit != null) {
+            ResolvedAction(explicit, current?.let { Age.of(it.updatedAtMs, nowMs()) })
+        } else {
+            ToggleResolver.resolve(action, current, nowMs())
+        }
         command = resolved.command
         val nearby = armNearby != null && resolved.command.isNearbySafe()
         _ui.value = ConfirmUi(

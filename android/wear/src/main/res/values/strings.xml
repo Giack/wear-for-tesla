@@ -377,4 +377,21 @@
     <string name="car_select_failed">Couldn\'t load the cars</string>
     <string name="car_unnamed">Unnamed car</string>
     <string name="car_select_cached">Shows the last reading. Does not wake the car.</string>
+
+    <!-- Voice commands and deep links. Opening this screen never wakes the car. -->
+    <string name="action_voice">Voice</string>
+    <string name="voice_open">Voice command</string>
+    <string name="voice_prompt">Say a car command</string>
+    <string name="voice_listening">Listening…</string>
+    <string name="voice_no_recognizer">This watch has no speech recognizer. Use the buttons, or a shortcut.</string>
+    <string name="voice_unrecognized">Not recognized</string>
+    <string name="voice_examples">Try Lock, Unlock, Open frunk.</string>
+    <string name="voice_retry">Try again</string>
+    <string name="voice_close">Close</string>
+    <string name="shortcut_voice_short">Voice</string>
+    <string name="shortcut_voice_long">Voice command</string>
+    <string name="shortcut_lock_short">Lock</string>
+    <string name="shortcut_lock_long">Lock the car</string>
+    <string name="shortcut_unlock_short">Unlock</string>
+    <string name="shortcut_unlock_long">Unlock the car</string>
 </resources>

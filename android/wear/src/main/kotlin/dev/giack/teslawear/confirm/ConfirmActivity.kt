@@ -50,8 +50,10 @@ import androidx.wear.compose.material3.Text
 import dev.giack.teslawear.R
 import dev.giack.teslawear.core.ArmResult
 import dev.giack.teslawear.core.QuickAction
+import dev.giack.teslawear.core.SpokenCommand
 import dev.giack.teslawear.core.RefreshTrigger
 import dev.giack.teslawear.core.RouteOutcome
+import dev.giack.teslawear.protocol.VehicleCommand
 import dev.giack.teslawear.diag.Diag
 import dev.giack.teslawear.graph
 import dev.giack.teslawear.nearby.NearbyHost
@@ -66,10 +68,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class ConfirmViewModel(app: Application, action: QuickAction) : AndroidViewModel(app) {
+class ConfirmViewModel(
+    app: Application,
+    action: QuickAction,
+    explicit: VehicleCommand? = null,
+) : AndroidViewModel(app) {
     private val graph = app.graph
     val controller = ConfirmController(
         action = action,
+        explicit = explicit,
         snapshot = { graph.snapshots.load() },
         refresh = { trigger -> graph.provisioned()?.refresher?.refresh(trigger) ?: graph.snapshots.load() },
         refreshAfter = { follow ->
@@ -116,13 +123,16 @@ class ConfirmActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Exported for the Tile's LaunchAction: refuse touches while another app's window covers us.
         window.decorView.filterTouchesWhenObscured = true
-        val action = intent.getStringExtra(EXTRA_ACTION)?.let { runCatching { QuickAction.valueOf(it) }.getOrNull() }
+        val spoken = intent.getStringExtra(EXTRA_COMMAND)?.let { SpokenCommand.fromLinkId(it) }
+        val explicit = spoken?.vehicleCommand
+        val action = spoken?.let(::quickActionFor)
+            ?: intent.getStringExtra(EXTRA_ACTION)?.let { runCatching { QuickAction.valueOf(it) }.getOrNull() }
         if (action == null) { finish(); return }
         // Arm mode (from Home's "When nearby" row): only the arm hold, never an immediate send.
         val armMode = intent.getBooleanExtra(EXTRA_ARM, false)
         setContent {
             TeslaTheme {
-                val vm: ConfirmViewModel = viewModel(factory = viewModelFactory { initializer { ConfirmViewModel(application, action) } })
+                val vm: ConfirmViewModel = viewModel(factory = viewModelFactory { initializer { ConfirmViewModel(application, action, explicit) } })
                 vm.host = host
                 val ui by vm.controller.ui.collectAsState()
                 val haptics = LocalHapticFeedback.current
@@ -149,11 +159,29 @@ class ConfirmActivity : ComponentActivity() {
     companion object {
         const val EXTRA_ACTION = "action"
         const val EXTRA_ARM = "arm"
+        const val EXTRA_COMMAND = "command"
 
         fun intent(ctx: Context, action: QuickAction, arm: Boolean = false): Intent =
             Intent(ctx, ConfirmActivity::class.java).putExtra(EXTRA_ACTION, action.name).putExtra(EXTRA_ARM, arm)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+
+        /** Explicit command from voice or a deep link: never resolved as a toggle. */
+        fun intentForCommand(ctx: Context, command: SpokenCommand): Intent =
+            Intent(ctx, ConfirmActivity::class.java)
+                .putExtra(EXTRA_COMMAND, command.linkId)
+                .putExtra(EXTRA_ACTION, quickActionFor(command).name)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
     }
+}
+
+internal fun quickActionFor(command: SpokenCommand): QuickAction = when (command) {
+    SpokenCommand.LOCK, SpokenCommand.UNLOCK -> QuickAction.LOCK
+    SpokenCommand.OPEN_FRUNK -> QuickAction.FRUNK
+    SpokenCommand.OPEN_TRUNK -> QuickAction.TRUNK
+    SpokenCommand.CLIMATE_ON, SpokenCommand.CLIMATE_OFF, SpokenCommand.DEFROST_ON, SpokenCommand.DEFROST_OFF -> QuickAction.CLIMATE
+    SpokenCommand.CHARGE_PORT_OPEN, SpokenCommand.CHARGE_PORT_CLOSE -> QuickAction.CHARGE_PORT
+    SpokenCommand.FLASH -> QuickAction.LIGHTS
+    SpokenCommand.HONK -> QuickAction.HORN
 }
 
 /**

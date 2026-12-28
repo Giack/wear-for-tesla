@@ -147,7 +147,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 }
 
 @Composable
-fun HomeScreen(vm: HomeViewModel, onOpenSetup: () -> Unit, onOpenFindCar: () -> Unit) {
+fun HomeScreen(vm: HomeViewModel, onOpenSetup: () -> Unit, onOpenFindCar: () -> Unit, onOpenVoice: () -> Unit) {
     val ui by vm.controller.ui.collectAsState()
     val frames by vm.frames.collectAsState()
     HomeContent(
@@ -172,6 +172,7 @@ fun HomeScreen(vm: HomeViewModel, onOpenSetup: () -> Unit, onOpenFindCar: () -> 
         onConfirmKeeper = vm::confirmKeeper,
         onCancelNearby = { vm.cancelNearby() },
         onOpenFindCar = onOpenFindCar,
+        onOpenVoice = onOpenVoice,
     )
 }
 
@@ -202,6 +203,7 @@ internal fun HomeContent(
     onConfirmKeeper: () -> Unit,
     onCancelNearby: () -> Unit,
     onOpenFindCar: () -> Unit,
+    onOpenVoice: () -> Unit,
     now: Long = System.currentTimeMillis(),
 ) {
     val s = ui.snapshot
@@ -282,6 +284,16 @@ internal fun HomeContent(
                             Text(stringResource(R.string.home_refresh), fontSize = 12.sp, maxLines = 1, color = TeslaColors.Muted)
                         }
                     }
+                }
+            }
+            item {
+                val voiceDescription = stringResource(R.string.voice_open)
+                FilledTonalIconButton(
+                    onClick = onOpenVoice,
+                    modifier = Modifier.padding(top = 6.dp).size(48.dp).semantics { contentDescription = voiceDescription },
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = TeslaColors.Chip),
+                ) {
+                    Image(painterResource(R.drawable.ic_mic), contentDescription = null, modifier = Modifier.size(22.dp))
                 }
             }
             item { ActionGrid(listOf(QuickAction.LOCK, QuickAction.FRUNK, QuickAction.TRUNK), s, ui.busy, onSend, ::label) }

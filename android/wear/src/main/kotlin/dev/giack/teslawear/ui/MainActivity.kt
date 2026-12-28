@@ -19,6 +19,7 @@ import dev.giack.teslawear.setup.OnboardingViewModel
 import dev.giack.teslawear.setup.SetupScreen
 import dev.giack.teslawear.setup.SetupViewModel
 import dev.giack.teslawear.ui.theme.TeslaTheme
+import dev.giack.teslawear.voice.VoiceActivity
 
 class MainActivity : ComponentActivity() {
     private val setup: SetupViewModel by viewModels()
@@ -92,6 +93,7 @@ class MainActivity : ComponentActivity() {
                             home,
                             onOpenSetup = { showSetup = true },
                             onOpenFindCar = { showFindCar = true },
+                            onOpenVoice = { startActivity(VoiceActivity.intent(this@MainActivity)) },
                         )
                     }
                 }
