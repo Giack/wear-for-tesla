@@ -29,6 +29,10 @@ Find my car runs only while that screen is open.
 
 Bluetooth pairing still asks for fine location, because Android requires it to scan for the car. That request is unchanged.
 
+## Voice commands
+
+Speech recognition is the watch's system screen. The app does not record audio and does not add the `RECORD_AUDIO` permission. The recognized text stays on the watch, is matched on the watch, and is not sent to this project. Opening the voice screen does not wake the car.
+
 ## The source
 
 The app is open source, so you can check all of this in the [repository](https://github.com/Giack/wear-for-tesla), or build it yourself.

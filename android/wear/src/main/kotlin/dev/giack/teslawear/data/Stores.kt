@@ -9,6 +9,7 @@ import dev.giack.teslawear.core.Snapshot
 import dev.giack.teslawear.core.SnapshotRepository
 import dev.giack.teslawear.core.TileCommandStore
 import dev.giack.teslawear.core.TileCommands
+import dev.giack.teslawear.core.TileSlot
 import dev.giack.teslawear.core.fleet.RegionStore
 import dev.giack.teslawear.core.fleet.TokenStore
 import okhttp3.HttpUrl
@@ -230,12 +231,12 @@ class PrefsVehicleKeyPins(context: Context, vin: String? = null) : VehicleKeyPin
 class PrefsTileCommandStore(context: Context) : TileCommandStore {
     private val prefs = context.getSharedPreferences("tile_commands", Context.MODE_PRIVATE)
 
-    override fun load(): List<QuickAction>? =
+    override fun load(): List<TileSlot>? =
         if (!prefs.contains(KEY)) null else TileCommands.decode(prefs.getString(KEY, "").orEmpty())
 
-    override fun save(actions: List<QuickAction>) {
+    override fun save(slots: List<TileSlot>) {
         // commit, not apply: the Tile reads this in the same moment the screen asks it to redraw.
-        prefs.edit().putString(KEY, TileCommands.encode(actions)).commit()
+        prefs.edit().putString(KEY, TileCommands.encode(slots)).commit()
     }
 
     private companion object {

@@ -233,6 +233,26 @@ class ConfirmControllerTest {
         }
     }
 
+    @Test fun explicitUnlockDoesNotToggleToLock() = runTest {
+        val rec = Recorder()
+        val unlocked = Snapshot(locked = false, updatedAtMs = now, channel = Channel.BLE)
+        val c = ConfirmController(
+            action = QuickAction.LOCK,
+            snapshot = { unlocked },
+            refresh = { rec.refreshes += it; unlocked },
+            execute = { cmd, progress -> rec.sent += cmd; progress(Progress.WAKING_CAR); RouteOutcome.Done(CommandResult.Ok, Channel.BLE) },
+            afterCommand = { rec.afterCommandCalls++ },
+            save = { rec.saved += it },
+            background = { rec.background += it },
+            nowMs = { now },
+            explicit = VehicleCommand.Unlock,
+        )
+        c.resolve()
+        assertEquals(text(R.string.command_unlock), c.ui.value.label)
+        c.confirm()
+        assertEquals(listOf<VehicleCommand>(VehicleCommand.Unlock), rec.sent)
+    }
+
     @Test fun anUncheckedArmExplainsThatTheCarWasNotSeen() = runTest {
         val c = controller(QuickAction.FRUNK, null, nearby = ArmResult.ArmedUnconfirmed(Armed("frunk", now + 600_000)))
         c.resolve(); c.armNearby()

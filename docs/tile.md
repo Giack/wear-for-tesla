@@ -8,13 +8,13 @@ The Tile shows battery, range, inside temperature and up to four commands withou
 
 Until you change it, the four commands are **lock**, **climate**, **frunk** and the **charge port**, in that order. That is the Tile existing installs already have.
 
-**Settings → Tile commands** picks any of the commands the app already offers, up to four, and sets their order from left to right. The choice is saved on the watch and is still there after a restart. The Tile redraws as soon as you change it.
+**Settings → Tile commands** picks any of the commands the app already offers, plus optional **Voice**, up to four, and sets their order from left to right. The choice is saved on the watch and is still there after a restart. The Tile redraws as soon as you change it. **Voice** opens speech recognition; it does not send a car command by itself. See [Voice commands](voice.md).
 
 A command that needs Fleet mode is marked **Fleet** in the list and on the Tile. Today that is **unlatch driver door**: the watch's Bluetooth key is a driver key, and the car refuses that command for the role. The other commands go over Bluetooth when the car is near, and over Fleet mode when it is not.
 
 ## What a tap does
 
-A tap opens the same hold-to-confirm screen as a command from the app. The screen names the exact action and how old the known state is. Nothing is sent until the ring fills.
+A tap on a car command opens the same hold-to-confirm screen as a command from the app. The screen names the exact action and how old the known state is. Nothing is sent until the ring fills. A tap on **Voice** opens speech recognition and does not send a command.
 
 For **Open frunk**, **Open** or **Close trunk**, **Lock** and **Unlock** (when the car is known locked), the same screen has two holds: **Now**, the filled one, sends the command at once, and **Nearby**, the outlined one with a stopwatch badge, arms it to be sent over Bluetooth the next time the car is in range, within ten minutes. **Unlock** says **Unlocks in Bluetooth range**. See [When nearby](nearby.md).
 

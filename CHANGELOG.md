@@ -4,6 +4,12 @@ Notes written by hand for changes that need more than a pull request title: what
 
 A section heading is exactly the tag (`## v0.8.0`), so the workflow can find it.
 
+## v0.16.0
+
+### Added
+
+- **Voice commands from the watch.** Home and an optional Tile slot start Wear OS system speech recognition. No `RECORD_AUDIO` permission. English and Italian phrases cover lock, unlock, frunk, trunk, climate, max defrost, charge port, flash and horn, on the active car. Unlock, frunk and trunk still need hold to confirm. Unrecognized speech shows examples and sends nothing. Deep links `wearfortesla://command/…` and Android shortcuts let Bixby Routines or Tasker trigger the same actions.
+
 ## v0.15.2
 
 ### Changed

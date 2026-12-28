@@ -94,6 +94,7 @@ class HomeScreenshotTest : RoundDeviceScreenshotTest() {
                         onConfirmKeeper = {},
                         onCancelNearby = {},
                         onOpenFindCar = {},
+                        onOpenVoice = {},
                         now = SCREENSHOT_NOW_MS,
                     )
                 }

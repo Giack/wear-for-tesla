@@ -86,7 +86,7 @@ class CarTileService : TileService() {
 
     companion object {
         private const val RESOURCES_VERSION = "1"
-        private const val ICON_SET = "icons2"
+        private const val ICON_SET = "icons4"
         // No periodic requests: it scanned every 15 min day and night, mostly with the screen off.
         // The app and the background check push new state through requestRefresh.
         private const val FRESHNESS_MS = 0L

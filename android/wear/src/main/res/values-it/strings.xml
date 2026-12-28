@@ -356,4 +356,21 @@
     <string name="car_select_failed">Impossibile leggere l\'elenco</string>
     <string name="car_unnamed">Auto senza nome</string>
     <string name="car_select_cached">Mostra l\'ultima lettura. Non sveglia l\'auto.</string>
+
+    <!-- Voice commands and deep links. Opening this screen never wakes the car. -->
+    <string name="action_voice">Voce</string>
+    <string name="voice_open">Comando vocale</string>
+    <string name="voice_prompt">Pronuncia un comando per l\'auto</string>
+    <string name="voice_listening">In ascolto…</string>
+    <string name="voice_no_recognizer">Questo orologio non ha il riconoscimento vocale. Usa i pulsanti o una scorciatoia.</string>
+    <string name="voice_unrecognized">Non riconosciuto</string>
+    <string name="voice_examples">Prova Blocca, Sblocca, Apri frunk.</string>
+    <string name="voice_retry">Riprova</string>
+    <string name="voice_close">Chiudi</string>
+    <string name="shortcut_voice_short">Voce</string>
+    <string name="shortcut_voice_long">Comando vocale</string>
+    <string name="shortcut_lock_short">Blocca</string>
+    <string name="shortcut_lock_long">Blocca l\'auto</string>
+    <string name="shortcut_unlock_short">Sblocca</string>
+    <string name="shortcut_unlock_long">Sblocca l\'auto</string>
 </resources>
