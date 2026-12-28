@@ -11,11 +11,18 @@ import dev.giack.teslawear.core.Progress
 import dev.giack.teslawear.core.QuickAction
 import dev.giack.teslawear.core.RefreshTrigger
 import dev.giack.teslawear.core.RouteOutcome
+import dev.giack.teslawear.core.SeatHeatChoice
 import dev.giack.teslawear.core.Snapshot
+import dev.giack.teslawear.core.autoSeatSupported
 import dev.giack.teslawear.core.chargeInfo
+import dev.giack.teslawear.core.seatChoice
+import dev.giack.teslawear.core.seatCommand
+import dev.giack.teslawear.core.showSeatHeaters
+import dev.giack.teslawear.core.showSteeringWheelHeater
 import dev.giack.teslawear.core.ToggleResolver
 import dev.giack.teslawear.core.afterOutcome
 import dev.giack.teslawear.core.stateCode
+import dev.giack.teslawear.protocol.ClimateKeeperMode
 import dev.giack.teslawear.core.fleet.AuthRequiredException
 import dev.giack.teslawear.core.usage.BudgetLevel
 import dev.giack.teslawear.protocol.CommandResult
@@ -48,6 +55,12 @@ data class HomeUi(
     val pendingChargingAmps: Int? = null,
     /** Limit and current controls are shown only while the car is charging. */
     val showChargeControls: Boolean = false,
+    /** Driver seat heat the user cycled and has not confirmed. */
+    val pendingSeatLeft: SeatHeatChoice? = null,
+    /** Passenger seat heat the user cycled and has not confirmed. */
+    val pendingSeatRight: SeatHeatChoice? = null,
+    /** Climate Keeper mode the user picked and has not confirmed. */
+    val pendingKeeper: ClimateKeeperMode? = null,
     val authRequired: Boolean = false,
     /** False in Bluetooth mode, where a role-limited command has to say that it needs Fleet mode. */
     val fleetMode: Boolean = false,
@@ -163,6 +176,57 @@ class HomeController(
         run(VehicleCommand.SetChargingAmps(ChargeAdjust.clampAmps(pending, max)))
     }
 
+    /** Hold toggles Max Defrost. Opening Home never calls this. */
+    suspend fun toggleMaxDefrost() {
+        if (_ui.value.busy) return
+        val on = _ui.value.snapshot?.maxDefrostOn == true
+        run(VehicleCommand.MaxDefrost(on = !on))
+    }
+
+    /**
+     * Hold toggles the steering wheel heater. Hidden only when a climate read said the car has none.
+     * Unknown support still allows the command, so a car whose telemetry has not arrived still works.
+     */
+    suspend fun toggleSteeringWheelHeater() {
+        if (_ui.value.busy) return
+        if (!_ui.value.snapshot.showSteeringWheelHeater()) return
+        val on = _ui.value.snapshot?.steeringWheelHeater == true
+        run(VehicleCommand.SteeringWheelHeater(on = !on))
+    }
+
+    /** Cycles the driver or passenger seat on screen only, until [confirmSeat]. */
+    fun cycleSeat(left: Boolean) {
+        if (_ui.value.busy) return
+        val snap = _ui.value.snapshot
+        if (!snap.showSeatHeaters()) return
+        val known = snap.seatChoice(left)
+        val pending = if (left) _ui.value.pendingSeatLeft else _ui.value.pendingSeatRight
+        val next = (pending ?: known).next(snap.autoSeatSupported() || known == SeatHeatChoice.AUTO)
+        val stored = next.takeUnless { it == known }
+        _ui.value = if (left) _ui.value.copy(pendingSeatLeft = stored) else _ui.value.copy(pendingSeatRight = stored)
+    }
+
+    /** Sends the cycled seat heat. Does nothing when the user has not changed it. */
+    suspend fun confirmSeat(left: Boolean) {
+        if (_ui.value.busy) return
+        val pending = (if (left) _ui.value.pendingSeatLeft else _ui.value.pendingSeatRight) ?: return
+        run(seatCommand(left, pending))
+    }
+
+    /** Picks a Climate Keeper mode on screen only, until [confirmKeeper]. */
+    fun selectKeeper(mode: ClimateKeeperMode) {
+        if (_ui.value.busy) return
+        val known = _ui.value.snapshot?.climateKeeper
+        _ui.value = _ui.value.copy(pendingKeeper = mode.takeUnless { known != null && it == known })
+    }
+
+    /** Sends the picked Climate Keeper mode. */
+    suspend fun confirmKeeper() {
+        if (_ui.value.busy) return
+        val pending = _ui.value.pendingKeeper ?: return
+        run(VehicleCommand.SetClimateKeeper(pending))
+    }
+
     /** ±0.5 °C steps, sent once the user stops tapping for [debounceMs]. */
     fun adjustTemp(delta: Float) {
         val base = _ui.value.pendingTemp ?: _ui.value.snapshot?.setTempC ?: DEFAULT_TEMP
@@ -201,9 +265,19 @@ class HomeController(
         val pendingAmps = _ui.value.pendingChargingAmps.takeUnless {
             ok && command is VehicleCommand.SetChargingAmps && it == command.amps
         }
+        val pendingSeatLeft = _ui.value.pendingSeatLeft.takeUnless {
+            ok && seatPendingCleared(command, left = true, it)
+        }
+        val pendingSeatRight = _ui.value.pendingSeatRight.takeUnless {
+            ok && seatPendingCleared(command, left = false, it)
+        }
+        val pendingKeeper = _ui.value.pendingKeeper.takeUnless {
+            ok && command is VehicleCommand.SetClimateKeeper && it == command.mode
+        }
         _ui.value = _ui.value.copy(
             message = message, messageIsError = message != null, pendingTemp = pending,
             pendingChargeLimit = pendingLimit, pendingChargingAmps = pendingAmps,
+            pendingSeatLeft = pendingSeatLeft, pendingSeatRight = pendingSeatRight, pendingKeeper = pendingKeeper,
             authRequired = _ui.value.authRequired || outcome == RouteOutcome.AuthRequired,
         )
         val fresh = runCatching {
@@ -251,6 +325,15 @@ class HomeController(
         const val DEFAULT_TEMP = 21.0f
         const val MIN_TEMP = 15.0f
         const val MAX_TEMP = 28.0f
+    }
+}
+
+private fun seatPendingCleared(command: VehicleCommand, left: Boolean, pending: SeatHeatChoice?): Boolean {
+    if (pending == null) return false
+    return when (command) {
+        is VehicleCommand.SetSeatHeater -> command.left == left && pending.heaterLevel == command.level
+        is VehicleCommand.SetAutoSeatClimate -> command.left == left && pending == SeatHeatChoice.AUTO && command.on
+        else -> false
     }
 }
 

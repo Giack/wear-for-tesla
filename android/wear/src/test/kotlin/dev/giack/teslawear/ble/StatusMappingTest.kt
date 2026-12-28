@@ -120,4 +120,64 @@ class StatusMappingTest {
     }
 
     @Test fun carServerWithoutDataIsNull() = assertNull(BleStatusMapper.fromCarServer(CarServer.Response.getDefaultInstance(), 0))
+
+    @Test fun winterClimateMapsFromClimateState() {
+        val climate = Vehicle.ClimateState.newBuilder()
+            .setIsClimateOn(true)
+            .setDefrostMode(Vehicle.ClimateState.DefrostMode.newBuilder().setMax(Common.Void.getDefaultInstance()))
+            .setSteeringWheelHeater(true)
+            .setSeatHeaterLeft(2)
+            .setSeatHeaterRight(0)
+            .setAutoSeatClimateLeft(false)
+            .setAutoSeatClimateRight(true)
+            .setClimateKeeperMode(Vehicle.ClimateState.ClimateKeeperMode.newBuilder().setDog(Common.Void.getDefaultInstance()))
+            .build()
+        val response = CarServer.Response.newBuilder()
+            .setVehicleData(Vehicle.VehicleData.newBuilder().setClimateState(climate))
+            .build()
+        val s = BleStatusMapper.fromCarServer(response, nowMs = 0)!!
+        assertEquals(true, s.maxDefrostOn)
+        assertEquals(true, s.steeringWheelHeater)
+        assertEquals(true, s.steeringWheelHeaterSupported)
+        assertEquals(2, s.seatHeaterLeft)
+        assertEquals(0, s.seatHeaterRight)
+        assertEquals(true, s.autoSeatClimateRight)
+        assertEquals(true, s.seatHeatersSupported)
+        assertEquals(true, s.autoSeatClimateSupported)
+        assertEquals(dev.giack.teslawear.protocol.ClimateKeeperMode.DOG, s.climateKeeper)
+    }
+
+    @Test fun climateWithoutWheelOrSeatsMarksThemUnsupported() {
+        val climate = Vehicle.ClimateState.newBuilder().setIsClimateOn(false).setInsideTempCelsius(18f).build()
+        val response = CarServer.Response.newBuilder()
+            .setVehicleData(Vehicle.VehicleData.newBuilder().setClimateState(climate))
+            .build()
+        val s = BleStatusMapper.fromCarServer(response, nowMs = 0)!!
+        assertEquals(false, s.steeringWheelHeaterSupported)
+        assertEquals(false, s.seatHeatersSupported)
+        assertEquals(null, s.steeringWheelHeater)
+    }
+
+    @Test fun aChargeOnlyReadLeavesWinterSupportUnknown() {
+        val response = CarServer.Response.newBuilder()
+            .setVehicleData(Vehicle.VehicleData.newBuilder().setChargeState(Vehicle.ChargeState.newBuilder().setBatteryLevel(50)))
+            .build()
+        val s = BleStatusMapper.fromCarServer(response, nowMs = 0)!!
+        assertEquals(null, s.steeringWheelHeaterSupported)
+        assertEquals(null, s.seatHeatersSupported)
+        assertEquals(null, s.maxDefrostOn)
+    }
+
+    @Test fun campKeeperMapsFromParty() {
+        val climate = Vehicle.ClimateState.newBuilder()
+            .setClimateKeeperMode(Vehicle.ClimateState.ClimateKeeperMode.newBuilder().setParty(Common.Void.getDefaultInstance()))
+            .build()
+        val response = CarServer.Response.newBuilder()
+            .setVehicleData(Vehicle.VehicleData.newBuilder().setClimateState(climate))
+            .build()
+        assertEquals(
+            dev.giack.teslawear.protocol.ClimateKeeperMode.CAMP,
+            BleStatusMapper.fromCarServer(response, 0)!!.climateKeeper,
+        )
+    }
 }

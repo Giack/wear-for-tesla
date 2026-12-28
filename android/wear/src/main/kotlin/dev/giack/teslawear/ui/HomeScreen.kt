@@ -2,8 +2,15 @@ package dev.giack.teslawear.ui
 
 import android.app.Application
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import kotlinx.coroutines.delay
+import dev.giack.teslawear.core.SeatHeatChoice
 import dev.giack.teslawear.core.Snapshot
+import dev.giack.teslawear.core.seatChoice
+import dev.giack.teslawear.core.seatCommand
+import dev.giack.teslawear.core.showSeatHeaters
+import dev.giack.teslawear.core.showSteeringWheelHeater
+import dev.giack.teslawear.protocol.ClimateKeeperMode
 import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.compose.ui.res.painterResource
@@ -125,6 +132,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun adjustChargingAmps(steps: Int) = controller.adjustChargingAmps(steps)
     fun confirmChargeLimit() = viewModelScope.launch { controller.confirmChargeLimit(); graph.notifySurfaces() }
     fun confirmChargingAmps() = viewModelScope.launch { controller.confirmChargingAmps(); graph.notifySurfaces() }
+    fun toggleMaxDefrost() = viewModelScope.launch { controller.toggleMaxDefrost(); graph.notifySurfaces() }
+    fun toggleSteeringWheelHeater() = viewModelScope.launch { controller.toggleSteeringWheelHeater(); graph.notifySurfaces() }
+    fun cycleSeat(left: Boolean) = controller.cycleSeat(left)
+    fun confirmSeat(left: Boolean) = viewModelScope.launch { controller.confirmSeat(left); graph.notifySurfaces() }
+    fun selectKeeper(mode: ClimateKeeperMode) = controller.selectKeeper(mode)
+    fun confirmKeeper() = viewModelScope.launch { controller.confirmKeeper(); graph.notifySurfaces() }
     fun refreshNow() = viewModelScope.launch { controller.refreshNow(); graph.notifySurfaces() }
 
     /** The command armed for when the car is near, if any. */
@@ -151,6 +164,12 @@ fun HomeScreen(vm: HomeViewModel, onOpenSetup: () -> Unit, onOpenFindCar: () -> 
         onAdjustChargingAmps = vm::adjustChargingAmps,
         onConfirmChargeLimit = vm::confirmChargeLimit,
         onConfirmChargingAmps = vm::confirmChargingAmps,
+        onToggleMaxDefrost = vm::toggleMaxDefrost,
+        onToggleSteeringWheel = vm::toggleSteeringWheelHeater,
+        onCycleSeat = vm::cycleSeat,
+        onConfirmSeat = vm::confirmSeat,
+        onSelectKeeper = vm::selectKeeper,
+        onConfirmKeeper = vm::confirmKeeper,
         onCancelNearby = { vm.cancelNearby() },
         onOpenFindCar = onOpenFindCar,
     )
@@ -175,6 +194,12 @@ internal fun HomeContent(
     onAdjustChargingAmps: (Int) -> Unit,
     onConfirmChargeLimit: () -> Unit,
     onConfirmChargingAmps: () -> Unit,
+    onToggleMaxDefrost: () -> Unit,
+    onToggleSteeringWheel: () -> Unit,
+    onCycleSeat: (Boolean) -> Unit,
+    onConfirmSeat: (Boolean) -> Unit,
+    onSelectKeeper: (ClimateKeeperMode) -> Unit,
+    onConfirmKeeper: () -> Unit,
     onCancelNearby: () -> Unit,
     onOpenFindCar: () -> Unit,
     now: Long = System.currentTimeMillis(),
@@ -262,6 +287,27 @@ internal fun HomeContent(
             item { ActionGrid(listOf(QuickAction.LOCK, QuickAction.FRUNK, QuickAction.TRUNK), s, ui.busy, onSend, ::label) }
             if (nearbySupported) item { NearbySection(nearbyArmed, onCancelNearby, s, now) }
             item { ClimateSection(s, ui.pendingTemp, ui.busy, onAdjustTemp, onSend) }
+            item {
+                WinterClimateControls(
+                    s = s,
+                    busy = ui.busy,
+                    pendingSeatLeft = ui.pendingSeatLeft,
+                    pendingSeatRight = ui.pendingSeatRight,
+                    onToggleMaxDefrost = onToggleMaxDefrost,
+                    onToggleSteeringWheel = onToggleSteeringWheel,
+                    onCycleSeat = onCycleSeat,
+                    onConfirmSeat = onConfirmSeat,
+                )
+            }
+            item {
+                ClimateKeeperControls(
+                    selected = ui.pendingKeeper ?: s?.climateKeeper,
+                    confirm = ui.pendingKeeper?.let { commandText(VehicleCommand.SetClimateKeeper(it)).string() },
+                    busy = ui.busy,
+                    onSelect = onSelectKeeper,
+                    onConfirm = onConfirmKeeper,
+                )
+            }
             item { ActionGrid(listOf(QuickAction.CHARGE_PORT, QuickAction.WINDOWS), s, ui.busy, onSend, ::label) }
             item { ActionGrid(listOf(QuickAction.LIGHTS, QuickAction.HORN), s, ui.busy, onSend, ::label) }
             item { ActionGrid(listOf(QuickAction.SENTRY, QuickAction.CHARGING, QuickAction.UNLATCH_DOOR), s, ui.busy, onSend, ::label) }
@@ -411,15 +457,12 @@ private fun BatteryBar(pct: Int?, limitPct: Int?) {
     }
 }
 
-/** Cabin temperature and climate state from the car, plus the set point with ‹ › to change it. */
+/**
+ * Cabin temperature and climate on/off. Opening this card never sends a command
+ * and never wakes the car: holds do that, matching the other climate actions.
+ */
 @Composable
-private fun ClimateSection(
-    s: dev.giack.teslawear.core.Snapshot?,
-    pending: Float?,
-    busy: Boolean,
-    onAdjustTemp: (Float) -> Unit,
-    onSend: (QuickAction) -> Unit,
-) {
+internal fun ClimateSection(s: Snapshot?, pending: Float?, busy: Boolean, onAdjustTemp: (Float) -> Unit, onSend: (QuickAction) -> Unit) {
     val on = s?.climateOn
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -459,6 +502,217 @@ private fun ClimateSection(
         }
     }
 }
+
+/**
+ * Winter climate: max defrost, heated wheel, front seats.
+ * A separate list item so the round screen can scroll to it. Opening Home never sends these commands.
+ */
+@Composable
+internal fun WinterClimateControls(
+    s: Snapshot?,
+    busy: Boolean,
+    pendingSeatLeft: SeatHeatChoice?,
+    pendingSeatRight: SeatHeatChoice?,
+    onToggleMaxDefrost: () -> Unit,
+    onToggleSteeringWheel: () -> Unit,
+    onCycleSeat: (Boolean) -> Unit,
+    onConfirmSeat: (Boolean) -> Unit,
+) {
+    val defrostOn = s?.maxDefrostOn == true
+    val wheelOn = s?.steeringWheelHeater == true
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .padding(top = 8.dp)
+            .fillMaxWidth(0.90f)
+            .background(TeslaColors.Chip.copy(alpha = 0.6f), RoundedCornerShape(24.dp))
+            .padding(vertical = 8.dp),
+    ) {
+        Text(stringResource(R.string.climate_winter), fontSize = 10.sp, letterSpacing = 1.sp, color = TeslaColors.Muted)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
+            WinterHold(
+                icon = R.drawable.ic_defrost,
+                label = stringResource(if (defrostOn) R.string.command_defrost_off else R.string.command_defrost_on),
+                caption = stringResource(R.string.climate_defrost),
+                active = defrostOn,
+                enabled = !busy,
+                onConfirmed = onToggleMaxDefrost,
+            )
+            if (s.showSteeringWheelHeater()) {
+                WinterHold(
+                    icon = R.drawable.ic_wheel,
+                    label = stringResource(if (wheelOn) R.string.command_wheel_off else R.string.command_wheel_on),
+                    caption = stringResource(R.string.climate_wheel),
+                    active = wheelOn,
+                    enabled = !busy,
+                    onConfirmed = onToggleSteeringWheel,
+                )
+            }
+        }
+        if (s.showSeatHeaters()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = 4.dp).fillMaxWidth(0.94f),
+            ) {
+                SeatChip(
+                    heading = stringResource(R.string.climate_seat_driver),
+                    shown = pendingSeatLeft ?: s.seatChoice(left = true),
+                    pending = pendingSeatLeft != null,
+                    confirm = pendingSeatLeft?.let { commandText(seatCommandForLabel(true, it)).string() },
+                    busy = busy,
+                    onCycle = { onCycleSeat(true) },
+                    onConfirm = { onConfirmSeat(true) },
+                    modifier = Modifier.weight(1f),
+                )
+                SeatChip(
+                    heading = stringResource(R.string.climate_seat_passenger),
+                    shown = pendingSeatRight ?: s.seatChoice(left = false),
+                    pending = pendingSeatRight != null,
+                    confirm = pendingSeatRight?.let { commandText(seatCommandForLabel(false, it)).string() },
+                    busy = busy,
+                    onCycle = { onCycleSeat(false) },
+                    onConfirm = { onConfirmSeat(false) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+/** Climate Keeper: Off, Keep, Dog, Camp. Tap selects; hold sends. Opening Home never sends this. */
+@Composable
+internal fun ClimateKeeperControls(
+    selected: ClimateKeeperMode?,
+    confirm: String?,
+    busy: Boolean,
+    onSelect: (ClimateKeeperMode) -> Unit,
+    onConfirm: () -> Unit,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .padding(top = 8.dp)
+            .fillMaxWidth(0.90f)
+            .background(TeslaColors.Chip.copy(alpha = 0.6f), RoundedCornerShape(24.dp))
+            .padding(vertical = 8.dp),
+    ) {
+        KeeperRow(
+            selected = selected,
+            confirm = confirm,
+            busy = busy,
+            onSelect = onSelect,
+            onConfirm = onConfirm,
+        )
+    }
+}
+
+private fun seatCommandForLabel(left: Boolean, choice: SeatHeatChoice) = seatCommand(left, choice)
+
+@Composable
+private fun WinterHold(
+    icon: Int,
+    label: String,
+    caption: String,
+    active: Boolean,
+    enabled: Boolean,
+    onConfirmed: () -> Unit,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        HoldToConfirmButton(icon, label, active = active, size = 40.dp, enabled = enabled, onConfirmed = onConfirmed)
+        Text(caption, fontSize = 10.sp, color = TeslaColors.Muted, maxLines = 1, modifier = Modifier.padding(top = 2.dp).width(64.dp), textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun SeatChip(
+    heading: String,
+    shown: SeatHeatChoice,
+    pending: Boolean,
+    confirm: String?,
+    busy: Boolean,
+    onCycle: () -> Unit,
+    onConfirm: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cycleLabel = stringResource(R.string.climate_seat_cycle, heading)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+        modifier = modifier,
+    ) {
+        Text(heading, fontSize = 10.sp, color = TeslaColors.Muted, maxLines = 1)
+        Text(
+            seatChoiceText(shown),
+            fontSize = 13.sp,
+            color = if (pending) TeslaColors.Accent else TeslaColors.Ink,
+            modifier = Modifier
+                .background(TeslaColors.Chip, RoundedCornerShape(12.dp))
+                .clickable(enabled = !busy, onClick = onCycle)
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .semantics { contentDescription = cycleLabel },
+        )
+        if (confirm != null) {
+            HoldToConfirmButton(R.drawable.ic_check, confirm, active = true, size = 28.dp, enabled = !busy, onConfirmed = onConfirm)
+        }
+    }
+}
+
+@Composable
+private fun KeeperRow(
+    selected: ClimateKeeperMode?,
+    confirm: String?,
+    busy: Boolean,
+    onSelect: (ClimateKeeperMode) -> Unit,
+    onConfirm: () -> Unit,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 4.dp)) {
+        Text(stringResource(R.string.climate_keeper), fontSize = 10.sp, color = TeslaColors.Muted)
+        Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(top = 2.dp)) {
+            listOf(ClimateKeeperMode.OFF, ClimateKeeperMode.KEEP, ClimateKeeperMode.DOG, ClimateKeeperMode.CAMP).forEach { mode ->
+                KeeperChip(mode, selected == mode, busy, onSelect)
+            }
+        }
+        if (confirm != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(top = 2.dp)) {
+                HoldToConfirmButton(R.drawable.ic_check, confirm, active = true, size = 28.dp, enabled = !busy, onConfirmed = onConfirm)
+                Text(stringResource(R.string.charge_hold_to_set), fontSize = 11.sp, color = TeslaColors.Accent, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun KeeperChip(
+    mode: ClimateKeeperMode,
+    selected: Boolean,
+    busy: Boolean,
+    onSelect: (ClimateKeeperMode) -> Unit,
+) {
+    val label = stringResource(keeperLabel(mode))
+    Text(
+        label,
+        fontSize = 11.sp,
+        color = if (selected) TeslaColors.Ink else TeslaColors.Muted,
+        modifier = Modifier
+            .background(if (selected) TeslaColors.Accent else TeslaColors.Chip, RoundedCornerShape(12.dp))
+            .clickable(enabled = !busy) { onSelect(mode) }
+            .padding(horizontal = 6.dp, vertical = 4.dp)
+            .semantics { contentDescription = label },
+    )
+}
+
+@Composable
+private fun seatChoiceText(choice: SeatHeatChoice): String = stringResource(
+    when (choice) {
+        SeatHeatChoice.OFF -> R.string.climate_seat_off
+        SeatHeatChoice.LOW -> R.string.climate_seat_low
+        SeatHeatChoice.MED -> R.string.climate_seat_med
+        SeatHeatChoice.HIGH -> R.string.climate_seat_high
+        SeatHeatChoice.AUTO -> R.string.climate_seat_auto
+    },
+)
 
 /**
  * Charge limit and charging current, shown under the battery only while the car is charging.

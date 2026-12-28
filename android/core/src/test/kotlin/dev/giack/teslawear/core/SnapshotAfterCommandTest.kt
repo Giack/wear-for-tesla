@@ -1,5 +1,6 @@
 package dev.giack.teslawear.core
 
+import dev.giack.teslawear.protocol.ClimateKeeperMode
 import dev.giack.teslawear.protocol.VehicleCommand
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -28,6 +29,17 @@ class SnapshotAfterCommandTest {
         val amps = base.afterCommand(VehicleCommand.SetChargingAmps(10), 5, Channel.BLE)
         assertEquals(10, amps.chargingAmps)
         assertEquals("amps:10", amps.pendingCommand)
+        assertEquals(true, base.afterCommand(VehicleCommand.MaxDefrost(true), 5, Channel.BLE).maxDefrostOn)
+        assertEquals(true, base.afterCommand(VehicleCommand.SteeringWheelHeater(true), 5, Channel.BLE).steeringWheelHeater)
+        val seat = base.afterCommand(VehicleCommand.SetSeatHeater(left = true, level = 3), 5, Channel.BLE)
+        assertEquals(3, seat.seatHeaterLeft)
+        assertEquals(false, seat.autoSeatClimateLeft)
+        val auto = base.afterCommand(VehicleCommand.SetAutoSeatClimate(left = false, on = true), 5, Channel.BLE)
+        assertEquals(true, auto.autoSeatClimateRight)
+        assertEquals(
+            ClimateKeeperMode.CAMP,
+            base.afterCommand(VehicleCommand.SetClimateKeeper(ClimateKeeperMode.CAMP), 5, Channel.BLE).climateKeeper,
+        )
     }
 
     @Test fun aReadMatchesTheChargeSettingItAlreadyShows() {

@@ -7,6 +7,7 @@ import dev.giack.teslawear.core.Channel
 import dev.giack.teslawear.core.ConnectionStatus
 import dev.giack.teslawear.core.Snapshot
 import dev.giack.teslawear.core.chargeDoneAt
+import dev.giack.teslawear.protocol.ClimateKeeperMode
 import kotlin.math.roundToInt
 
 /** Maps BLE status replies to snapshots (fields not reported stay null). */
@@ -44,6 +45,7 @@ object BleStatusMapper {
         val data = response.vehicleData
         val charge = data.chargeState
         val climate = data.climateState
+        val climatePresent = data.hasClimateState()
         val closures = data.closuresState
         val windows = listOf(
             closures.hasWindowOpenDriverFront() to closures.windowOpenDriverFront,
@@ -58,6 +60,28 @@ object BleStatusMapper {
             climateOn = if (climate.hasIsClimateOn()) climate.isClimateOn else null,
             insideTempC = if (climate.hasInsideTempCelsius()) climate.insideTempCelsius else null,
             setTempC = if (climate.hasDriverTempSetting()) climate.driverTempSetting else null,
+            maxDefrostOn = if (climatePresent) maxDefrostOn(climate) else null,
+            steeringWheelHeater = if (climate.hasSteeringWheelHeater()) climate.steeringWheelHeater else null,
+            steeringWheelHeaterSupported = when {
+                !climatePresent -> null
+                climate.hasSteeringWheelHeater() -> true
+                else -> false
+            },
+            seatHeaterLeft = if (climate.hasSeatHeaterLeft()) climate.seatHeaterLeft else null,
+            seatHeaterRight = if (climate.hasSeatHeaterRight()) climate.seatHeaterRight else null,
+            autoSeatClimateLeft = if (climate.hasAutoSeatClimateLeft()) climate.autoSeatClimateLeft else null,
+            autoSeatClimateRight = if (climate.hasAutoSeatClimateRight()) climate.autoSeatClimateRight else null,
+            seatHeatersSupported = when {
+                !climatePresent -> null
+                climate.hasSeatHeaterLeft() || climate.hasSeatHeaterRight() -> true
+                else -> false
+            },
+            autoSeatClimateSupported = when {
+                !climatePresent -> null
+                climate.hasAutoSeatClimateLeft() || climate.hasAutoSeatClimateRight() -> true
+                else -> false
+            },
+            climateKeeper = if (climatePresent) climateKeeper(climate) else null,
             chargePortOpen = if (charge.hasChargePortDoorOpen()) charge.chargePortDoorOpen else null,
             charging = if (charge.hasChargingState()) charge.chargingState.hasCharging() else null,
             chargeLimitPct = if (charge.hasChargeLimitSoc()) charge.chargeLimitSoc else null,
@@ -88,6 +112,36 @@ object BleStatusMapper {
         charge.hasMinutesToChargeLimit() -> charge.minutesToChargeLimit
         charge.hasMinutesToFullCharge() -> charge.minutesToFullCharge
         else -> null
+    }
+
+    /** Max Defrost is the car's max defrost mode; older firmware only reports the front defroster. */
+    private fun maxDefrostOn(climate: Vehicle.ClimateState): Boolean? {
+        if (climate.hasDefrostMode()) {
+            return when (climate.defrostMode.typeCase) {
+                Vehicle.ClimateState.DefrostMode.TypeCase.MAX -> true
+                Vehicle.ClimateState.DefrostMode.TypeCase.OFF,
+                Vehicle.ClimateState.DefrostMode.TypeCase.NORMAL,
+                -> false
+                Vehicle.ClimateState.DefrostMode.TypeCase.TYPE_NOT_SET, null ->
+                    if (climate.hasIsFrontDefrosterOn()) climate.isFrontDefrosterOn else null
+            }
+        }
+        return if (climate.hasIsFrontDefrosterOn()) climate.isFrontDefrosterOn else null
+    }
+
+    /** Camp is Party in the car's climate keeper oneof. */
+    private fun climateKeeper(climate: Vehicle.ClimateState): ClimateKeeperMode? {
+        if (!climate.hasClimateKeeperMode()) return null
+        return when (climate.climateKeeperMode.typeCase) {
+            Vehicle.ClimateState.ClimateKeeperMode.TypeCase.OFF -> ClimateKeeperMode.OFF
+            Vehicle.ClimateState.ClimateKeeperMode.TypeCase.ON -> ClimateKeeperMode.KEEP
+            Vehicle.ClimateState.ClimateKeeperMode.TypeCase.DOG -> ClimateKeeperMode.DOG
+            Vehicle.ClimateState.ClimateKeeperMode.TypeCase.PARTY -> ClimateKeeperMode.CAMP
+            Vehicle.ClimateState.ClimateKeeperMode.TypeCase.UNKNOWN,
+            Vehicle.ClimateState.ClimateKeeperMode.TypeCase.TYPE_NOT_SET,
+            null,
+            -> null
+        }
     }
 
     /** Off is sentry disabled. Armed, idle, aware, panic and quiet all mean it is on. */

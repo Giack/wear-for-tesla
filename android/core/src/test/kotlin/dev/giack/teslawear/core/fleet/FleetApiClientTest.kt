@@ -1,6 +1,7 @@
 package dev.giack.teslawear.core.fleet
 
 import com.tesla.generated.carserver.server.CarServer
+import dev.giack.teslawear.protocol.ClimateKeeperMode
 import dev.giack.teslawear.protocol.VehicleCommand
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
@@ -169,6 +170,50 @@ class FleetApiClientTest {
         assertSignedPayload(VehicleCommand.SetChargingAmps(16).payload()) { action ->
             assertEquals(16, action.setChargingAmpsAction.chargingAmps)
             assertTrue(action.hasSetChargingAmpsAction())
+        }
+    }
+
+    @Test fun signedCommandPostsMaxDefrost() = runTest {
+        assertSignedPayload(VehicleCommand.MaxDefrost(true).payload()) { action ->
+            assertTrue(action.hasHvacSetPreconditioningMaxAction())
+            assertEquals(true, action.hvacSetPreconditioningMaxAction.on)
+        }
+    }
+
+    @Test fun signedCommandPostsSteeringWheelHeater() = runTest {
+        assertSignedPayload(VehicleCommand.SteeringWheelHeater(true).payload()) { action ->
+            assertTrue(action.hasHvacSteeringWheelHeaterAction())
+            assertEquals(true, action.hvacSteeringWheelHeaterAction.powerOn)
+        }
+    }
+
+    @Test fun signedCommandPostsSeatHeater() = runTest {
+        assertSignedPayload(VehicleCommand.SetSeatHeater(left = true, level = 3).payload()) { action ->
+            assertTrue(action.hasHvacSeatHeaterActions())
+            val seat = action.hvacSeatHeaterActions.getHvacSeatHeaterAction(0)
+            assertTrue(seat.hasSEATHEATERHIGH())
+            assertTrue(seat.hasCARSEATFRONTLEFT())
+        }
+    }
+
+    @Test fun signedCommandPostsAutoSeatClimate() = runTest {
+        assertSignedPayload(VehicleCommand.SetAutoSeatClimate(left = false, on = true).payload()) { action ->
+            assertTrue(action.hasAutoSeatClimateAction())
+            assertEquals(true, action.autoSeatClimateAction.getCarseat(0).on)
+            assertEquals(
+                CarServer.AutoSeatClimateAction.AutoSeatPosition_E.AutoSeatPosition_FrontRight,
+                action.autoSeatClimateAction.getCarseat(0).seatPosition,
+            )
+        }
+    }
+
+    @Test fun signedCommandPostsClimateKeeperCamp() = runTest {
+        assertSignedPayload(VehicleCommand.SetClimateKeeper(ClimateKeeperMode.CAMP).payload()) { action ->
+            assertTrue(action.hasHvacClimateKeeperAction())
+            assertEquals(
+                CarServer.HvacClimateKeeperAction.ClimateKeeperAction_E.ClimateKeeperAction_Camp,
+                action.hvacClimateKeeperAction.climateKeeperAction,
+            )
         }
     }
 

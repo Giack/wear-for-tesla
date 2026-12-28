@@ -3,6 +3,7 @@ package dev.giack.teslawear.data
 import dev.giack.teslawear.core.Channel
 import dev.giack.teslawear.core.ConnectionStatus
 import dev.giack.teslawear.core.Snapshot
+import dev.giack.teslawear.protocol.ClimateKeeperMode
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -24,6 +25,16 @@ object SnapshotCodec {
         s.climateOn?.let { put("climate", JsonPrimitive(it)) }
         s.insideTempC?.let { put("inside", JsonPrimitive(it)) }
         s.setTempC?.let { put("set", JsonPrimitive(it)) }
+        s.maxDefrostOn?.let { put("defrost", JsonPrimitive(it)) }
+        s.steeringWheelHeater?.let { put("wheel", JsonPrimitive(it)) }
+        s.steeringWheelHeaterSupported?.let { put("wheelOk", JsonPrimitive(it)) }
+        s.seatHeaterLeft?.let { put("seatL", JsonPrimitive(it)) }
+        s.seatHeaterRight?.let { put("seatR", JsonPrimitive(it)) }
+        s.autoSeatClimateLeft?.let { put("autoL", JsonPrimitive(it)) }
+        s.autoSeatClimateRight?.let { put("autoR", JsonPrimitive(it)) }
+        s.seatHeatersSupported?.let { put("seatsOk", JsonPrimitive(it)) }
+        s.autoSeatClimateSupported?.let { put("autoOk", JsonPrimitive(it)) }
+        s.climateKeeper?.let { put("keeper", JsonPrimitive(it.name)) }
         s.chargePortOpen?.let { put("port", JsonPrimitive(it)) }
         s.charging?.let { put("charging", JsonPrimitive(it)) }
         s.chargeLimitPct?.let { put("limit", JsonPrimitive(it)) }
@@ -50,6 +61,14 @@ object SnapshotCodec {
         Snapshot(
             batteryPct = o.int("battery"), rangeKm = o.int("range"), locked = o.bool("locked"),
             climateOn = o.bool("climate"), insideTempC = o.float("inside"), setTempC = o.float("set"),
+            maxDefrostOn = o.bool("defrost"),
+            steeringWheelHeater = o.bool("wheel"), steeringWheelHeaterSupported = o.bool("wheelOk"),
+            seatHeaterLeft = o.int("seatL"), seatHeaterRight = o.int("seatR"),
+            autoSeatClimateLeft = o.bool("autoL"), autoSeatClimateRight = o.bool("autoR"),
+            seatHeatersSupported = o.bool("seatsOk"), autoSeatClimateSupported = o.bool("autoOk"),
+            climateKeeper = o["keeper"]?.jsonPrimitive?.content?.let { name ->
+                ClimateKeeperMode.entries.find { it.name == name }
+            },
             chargePortOpen = o.bool("port"), charging = o.bool("charging"), sentryOn = o.bool("sentry"),
             chargeLimitPct = o.int("limit"), chargeDoneAtMs = o["done"]?.jsonPrimitive?.longOrNull,
             chargingAmps = o.int("amps"), chargingAmpsMax = o.int("ampsMax"),

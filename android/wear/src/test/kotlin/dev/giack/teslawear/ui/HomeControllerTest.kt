@@ -11,6 +11,8 @@ import dev.giack.teslawear.core.Snapshot
 import dev.giack.teslawear.core.fleet.AuthRequiredException
 import dev.giack.teslawear.core.usage.BudgetLevel
 import dev.giack.teslawear.protocol.CommandResult
+import dev.giack.teslawear.core.SeatHeatChoice
+import dev.giack.teslawear.protocol.ClimateKeeperMode
 import dev.giack.teslawear.protocol.VehicleCommand
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -434,6 +436,67 @@ class HomeControllerTest {
         val charging = controller(stored = snap.copy(charging = true, chargeLimitPct = 80, chargingAmps = 16))
         charging.open()
         assertTrue(charging.ui.value.showChargeControls)
+    }
+
+    @Test fun openingHomeDoesNotSendWinterClimateCommands() = runTest {
+        val rec = Rec()
+        val c = controller(rec, stored = snap.copy(climateOn = true, maxDefrostOn = false, steeringWheelHeater = false))
+        c.open()
+        runCurrent()
+        assertEquals(listOf(RefreshTrigger.APP_OPEN), rec.refreshes)
+        assertTrue(rec.sent.isEmpty())
+    }
+
+    @Test fun cyclingSeatsDoesNotSendUntilTheHold() = runTest {
+        val rec = Rec()
+        val stored = snap.copy(seatHeaterLeft = 0, seatHeatersSupported = true, autoSeatClimateSupported = true)
+        val c = controller(rec, stored = stored)
+        c.open()
+        c.cycleSeat(left = true)
+        c.cycleSeat(left = true)
+        runCurrent()
+        assertTrue(rec.sent.isEmpty())
+        assertEquals(SeatHeatChoice.MED, c.ui.value.pendingSeatLeft)
+        c.confirmSeat(left = true)
+        assertEquals(listOf<VehicleCommand>(VehicleCommand.SetSeatHeater(left = true, level = 2)), rec.sent)
+        assertEquals(null, c.ui.value.pendingSeatLeft)
+    }
+
+    @Test fun wheelToggleIsAllowedBeforeTelemetryArrives() = runTest {
+        val rec = Rec()
+        val c = controller(rec, stored = snap)
+        c.open()
+        c.toggleSteeringWheelHeater()
+        assertEquals(listOf<VehicleCommand>(VehicleCommand.SteeringWheelHeater(true)), rec.sent)
+    }
+
+    @Test fun wheelToggleIsIgnoredWhenTheCarHasNoHeater() = runTest {
+        val rec = Rec()
+        val c = controller(rec, stored = snap.copy(steeringWheelHeaterSupported = false))
+        c.open()
+        c.toggleSteeringWheelHeater()
+        assertTrue(rec.sent.isEmpty())
+    }
+
+    @Test fun keeperSelectionWaitsForTheHold() = runTest {
+        val rec = Rec()
+        val c = controller(rec, stored = snap.copy(climateKeeper = ClimateKeeperMode.OFF))
+        c.open()
+        c.selectKeeper(ClimateKeeperMode.DOG)
+        runCurrent()
+        assertTrue(rec.sent.isEmpty())
+        assertEquals(ClimateKeeperMode.DOG, c.ui.value.pendingKeeper)
+        c.confirmKeeper()
+        assertEquals(listOf<VehicleCommand>(VehicleCommand.SetClimateKeeper(ClimateKeeperMode.DOG)), rec.sent)
+        assertEquals(null, c.ui.value.pendingKeeper)
+    }
+
+    @Test fun maxDefrostHoldSendsTheOppositeOfTheKnownState() = runTest {
+        val rec = Rec()
+        val c = controller(rec, stored = snap.copy(maxDefrostOn = true))
+        c.open()
+        c.toggleMaxDefrost()
+        assertEquals(listOf<VehicleCommand>(VehicleCommand.MaxDefrost(false)), rec.sent)
     }
 
     @Test fun pendingChargeDraftsClearWhenChargingStops() = runTest {

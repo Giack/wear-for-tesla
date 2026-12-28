@@ -7,6 +7,7 @@ import dev.giack.teslawear.core.fleet.VehicleAsleepException
 import dev.giack.teslawear.protocol.BleKeyRole
 import dev.giack.teslawear.protocol.CommandResult
 import dev.giack.teslawear.protocol.TransportUnavailableException
+import dev.giack.teslawear.protocol.ClimateKeeperMode
 import dev.giack.teslawear.protocol.VehicleCommand
 import kotlinx.coroutines.test.runTest
 import java.io.IOException
@@ -30,6 +31,32 @@ class CommandRouterTest {
         val ble = FakeBle(reachable = true).apply { runner.result = { throw TransportUnavailableException("gatt") } }
         val cloud = FakeCloud().apply { api.states += FleetResult.Ok("online") }
         assertEquals(RouteOutcome.Done(CommandResult.Ok, Channel.CLOUD), router(ble, cloud).execute(VehicleCommand.Lock))
+    }
+
+    @Test fun winterClimateCommandsGoOverBleWithoutWaking() = runTest {
+        val ble = FakeBle(reachable = true)
+        val cloud = FakeCloud()
+        val router = router(ble, cloud)
+        val commands = listOf(
+            VehicleCommand.MaxDefrost(true),
+            VehicleCommand.SteeringWheelHeater(true),
+            VehicleCommand.SetSeatHeater(left = true, level = 2),
+            VehicleCommand.SetAutoSeatClimate(left = false, on = true),
+            VehicleCommand.SetClimateKeeper(ClimateKeeperMode.DOG),
+        )
+        commands.forEach { assertEquals(RouteOutcome.Done(CommandResult.Ok, Channel.BLE), router.execute(it)) }
+        assertEquals(commands.toList(), ble.runner.executed.toList())
+        assertTrue(cloud.runner.executed.isEmpty())
+        assertEquals(0, cloud.api.wakes)
+    }
+
+    @Test fun winterClimateCommandsUseFleetWhenTheCarIsNotNear() = runTest {
+        val cloud = FakeCloud().apply { api.states += FleetResult.Ok("online") }
+        val command = VehicleCommand.SetClimateKeeper(ClimateKeeperMode.CAMP)
+        val outcome = router(FakeBle(), cloud).execute(command)
+        assertEquals(RouteOutcome.Done(CommandResult.Ok, Channel.CLOUD, woke = false), outcome)
+        assertEquals(listOf<VehicleCommand>(command), cloud.runner.executed)
+        assertEquals(0, cloud.api.wakes)
     }
 
     @Test fun chargeSettingsGoOverBleWithoutWaking() = runTest {
