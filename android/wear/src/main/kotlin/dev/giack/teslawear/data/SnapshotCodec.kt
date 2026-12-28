@@ -1,6 +1,7 @@
 package dev.giack.teslawear.data
 
 import dev.giack.teslawear.core.Channel
+import dev.giack.teslawear.core.ConnectionStatus
 import dev.giack.teslawear.core.Snapshot
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -41,6 +42,7 @@ object SnapshotCodec {
         s.actedAtMs?.let { put("acted", JsonPrimitive(it)) }
         s.pendingCommand?.let { put("pending", JsonPrimitive(it)) }
         put("channel", JsonPrimitive(s.channel.name))
+        s.connection?.let { put("connection", JsonPrimitive(it.name)) }
     }.toString()
 
     fun decode(text: String): Snapshot? = runCatching {
@@ -59,6 +61,9 @@ object SnapshotCodec {
             actedAtMs = o["acted"]?.jsonPrimitive?.longOrNull,
             pendingCommand = o["pending"]?.jsonPrimitive?.content,
             channel = Channel.valueOf(o.getValue("channel").jsonPrimitive.content),
+            connection = o["connection"]?.jsonPrimitive?.content?.let { name ->
+                ConnectionStatus.entries.find { it.name == name }
+            },
         )
     }.getOrNull()
 

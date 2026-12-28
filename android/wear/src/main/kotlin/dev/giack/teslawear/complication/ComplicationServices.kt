@@ -110,9 +110,8 @@ private fun preview(
 )
 
 /**
- * Battery: a 0–100 ring with the percentage, a short percentage, and a long line with range,
- * charging and the age of the saved reading. The age is a time-difference text, so the face
- * advances it without asking for another snapshot. Push-updated only.
+ * Battery: a 0–100 ring with the percentage, and the same percentage in short and long slots.
+ * Push-updated only. Showing it never wakes the car.
  */
 class BatteryComplicationService : SuspendingComplicationDataSourceService() {
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? =
@@ -123,7 +122,6 @@ class BatteryComplicationService : SuspendingComplicationDataSourceService() {
             type,
             Snapshot(
                 batteryPct = 78,
-                rangeKm = 320,
                 updatedAtMs = System.currentTimeMillis(),
                 channel = Channel.BLE,
             ),
@@ -133,26 +131,24 @@ class BatteryComplicationService : SuspendingComplicationDataSourceService() {
         val c = batteryContent(s, carName = carName)
         val tap = pendingTap(this, complicationTap(ComplicationSlot.BATTERY), 0)
         val longLine = c.longText.resolve(resources)
-        val description = text(getString(R.string.complication_battery_description, longLine))
+        val description = text(getString(R.string.complication_battery_description, c.text))
         // Car glyph tells it apart from the watch's own battery complication.
         val image = icon(this, R.drawable.ic_car)
+        val name = carName?.takeIf { it.isNotBlank() }
         return when (type) {
             ComplicationType.RANGED_VALUE -> RangedValueComplicationData.Builder(c.value, 0f, 100f, description)
                 .setText(text(c.text))
-                .setTitle(
-                    c.title?.let { text(it.resolve(resources)) }
-                        ?: carName?.takeIf { it.isNotBlank() }?.let { text(it) },
-                )
+                .apply { name?.let { setTitle(text(it)) } }
                 .setMonochromaticImage(image)
                 .setTapAction(tap)
                 .build()
             ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(text(c.text), description)
                 .setMonochromaticImage(image)
-                .apply { carName?.takeIf { it.isNotBlank() }?.let { setTitle(text(it)) } }
+                .apply { name?.let { setTitle(text(it)) } }
                 .setTapAction(tap)
                 .build()
             ComplicationType.LONG_TEXT -> LongTextComplicationData.Builder(text(longLine), description)
-                .setTitle(c.updatedAtMs?.let(::batteryDataAgeText))
+                .apply { name?.let { setTitle(text(it)) } }
                 .setMonochromaticImage(image)
                 .setTapAction(tap)
                 .build()
@@ -183,6 +179,18 @@ class LockStatusComplicationService : SuspendingComplicationDataSourceService() 
 
     private fun render(type: ComplicationType, s: Snapshot?, carName: String? = null): ComplicationData? =
         renderStatus(this, type, lockStatusContent(s), R.string.complication_lock_status_description, carName)
+}
+
+/** Bluetooth, Fleet online, asleep, or offline. Reads the stored snapshot only. */
+class ConnectionComplicationService : SuspendingComplicationDataSourceService() {
+    override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? =
+        render(request.complicationType, readComplicationSnapshot(applicationContext.graph.snapshots), activeCarName())
+
+    override fun getPreviewData(type: ComplicationType): ComplicationData? =
+        render(type, preview().copy(channel = Channel.BLE))
+
+    private fun render(type: ComplicationType, s: Snapshot?, carName: String? = null): ComplicationData? =
+        renderStatus(this, type, connectionContent(s), R.string.complication_connection_description, carName)
 }
 
 /** Frunk, trunk and windows: closed, or which is open. A tap opens the app and does not start a command. */
@@ -268,6 +276,7 @@ object ComplicationUpdates {
         ClimateCommandComplicationService::class.java,
         SentryCommandComplicationService::class.java,
         ClosuresComplicationService::class.java,
+        ConnectionComplicationService::class.java,
         FrunkCommandComplicationService::class.java,
         TrunkCommandComplicationService::class.java,
         ChargePortCommandComplicationService::class.java,

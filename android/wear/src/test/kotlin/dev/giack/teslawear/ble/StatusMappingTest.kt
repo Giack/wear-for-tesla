@@ -5,6 +5,7 @@ import com.tesla.generated.carserver.server.CarServer
 import com.tesla.generated.carserver.vehicle.Vehicle
 import com.tesla.generated.vcsec.Vcsec
 import dev.giack.teslawear.core.Channel
+import dev.giack.teslawear.core.ConnectionStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -28,6 +29,7 @@ class StatusMappingTest {
         assertNull(s.batteryPct)
         assertEquals(9, s.updatedAtMs)
         assertEquals(Channel.BLE, s.channel)
+        assertEquals(ConnectionStatus.BLUETOOTH, s.connection)
     }
 
     @Test fun unlockedStateMapsToFalse() {
@@ -38,6 +40,8 @@ class StatusMappingTest {
     @Test fun asleepIsDetected() {
         assertEquals(true, BleStatusMapper.isAsleep(vcsec))
         assertEquals(true, BleStatusMapper.fromVcsec(vcsec, 0).asleep)
+        // Reached over Bluetooth, so the link is Bluetooth even while the car reports sleep.
+        assertEquals(ConnectionStatus.BLUETOOTH, BleStatusMapper.fromVcsec(vcsec, 0).connection)
     }
 
     @Test fun carServerDataMapsChargeAndClimate() {

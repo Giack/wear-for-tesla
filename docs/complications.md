@@ -8,7 +8,8 @@ The battery complication can fill a ring, a short text slot or a long text slot.
 
 | Complication | What it shows | Tap |
 |---|---|---|
-| **Car battery** | The charge as a percentage, and a charging mark while the car is charging. The long slot adds the range, and the charge limit and when it should be reached | Opens the app |
+| **Car battery** | The charge as a percentage only, with a ring on faces that offer one | Opens the app |
+| **Connection** | Bluetooth, Online, Sleep or Offline, from the last reading already on the watch | Opens the app |
 | **Car climate** | Cabin temperature when climate is on, otherwise off | Hold to confirm climate |
 | **Lock status** | Locked or unlocked, with a lock icon | Opens the app |
 | **Lock** | Locked or unlocked | Hold to confirm lock or unlock |
@@ -30,21 +31,34 @@ The frunk only opens. Its shortcut opens hold to confirm for Open frunk even whe
 
 ## Car battery
 
-A ring slot shows the percentage on a 0–100 arc, and nothing else, so it fits small faces. While the car is charging it adds a lightning mark. The range is in the long text slot.
+A ring slot shows the percentage on a 0–100 arc, and nothing else, so it fits small faces.
 
 A short text slot shows the percentage.
 
-A long text slot shows the percentage and the range together, for example 78% · 320 km. While the car is charging it shows the charge limit the car is heading to, for example 62% → 80% · 250 km, and ends with the time the car expects to get there, for example ready at 15:40. That time comes from the car's own estimate at the last reading. Once it has passed, the slot says Charging instead. The same slot shows how old that reading is. The age moves forward on the watch. The complication does not ask the car again just to update it.
+A long text slot shows the same percentage. Range, charging details and the age of the reading stay off this complication so the face stays uncluttered.
 
 With no saved reading the slot shows a dash.
 
-![Car battery on a watch face: 78% and 320 km](assets/screens/complication-battery.png)
+![Car battery on a watch face: 78%](assets/screens/complication-battery.png)
+
+## Connection
+
+A short text slot shows how the watch last observed the car:
+
+- **BLE** when the last successful read was over Bluetooth
+- **Online** when Fleet mode last read the car awake
+- **Sleep** when the last check found the car asleep
+- **Offline** when the watch could not reach the car
+
+The labels stay short so they fit a small round face. Wi-Fi and cellular are not shown: neither the Fleet payload nor the Bluetooth status this app reads reports that reliably. Showing the complication reads the snapshot already stored. It does not wake the car and does not call the Fleet API.
+
+![Connection complication showing BLE](assets/screens/complication-connection.png)
 
 ## No data, or the car is asleep
 
 A dash means the watch is not claiming a state. That is what you see before the first reading, when a field was never reported, and when the car is asleep. Lock, climate, sentry, closures and charging from before the car fell asleep stay hidden: that reading can be wrong, and a complication will not show it as current. The icon is a dash as well, not a closed lock, a fan, a shield or a plug.
 
-The battery complication keeps the last charge, range and charging state the watch recorded. Those figures do not flip while the car sleeps the way the lock can. The long slot shows how old they are.
+The battery complication keeps the last charge the watch recorded. That figure does not flip while the car sleeps the way the lock can. The connection complication can still say Sleep.
 
 A command complication still opens hold to confirm when the face shows a dash. The confirmation screen says the state is unknown. Nothing is sent until the ring fills.
 

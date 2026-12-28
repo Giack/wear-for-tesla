@@ -7,9 +7,11 @@ import androidx.wear.watchface.complications.data.ComplicationType
 import androidx.wear.watchface.complications.data.LongTextComplicationData
 import androidx.wear.watchface.complications.data.MonochromaticImage
 import androidx.wear.watchface.complications.data.PlainComplicationText
+import androidx.wear.watchface.complications.data.RangedValueComplicationData
 import dev.giack.teslawear.R
 import dev.giack.teslawear.complication.batteryContent
 import dev.giack.teslawear.complication.closuresContent
+import dev.giack.teslawear.complication.connectionContent
 import dev.giack.teslawear.complication.lockStatusContent
 import dev.giack.teslawear.complication.renderStatus
 import org.junit.runner.RunWith
@@ -18,9 +20,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Battery, lock and closures. The battery line is the long slot (percentage, range, and the
- * charging label) with the ticking age left off: that age is a watch-face counter and would
- * change the golden every minute. Lock and closures use the same short-text data the services publish.
+ * Battery, lock, closures and connection. The battery shots are the ring and the long slot, both
+ * showing only the percentage. Lock, closures and connection use the short-text data the services publish.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -32,6 +33,15 @@ class ComplicationScreenshotTest : RoundDeviceScreenshotTest() {
         val failures = mutableListOf<Throwable>()
         listOf(
             "battery" to { batteryData(context) },
+            "battery-ring" to { batteryRing(context) },
+            "connection" to {
+                renderStatus(
+                    context,
+                    ComplicationType.SHORT_TEXT,
+                    connectionContent(sampleSnapshot()),
+                    R.string.complication_connection_description,
+                )!!
+            },
             "lock" to {
                 renderStatus(
                     context,
@@ -59,18 +69,34 @@ class ComplicationScreenshotTest : RoundDeviceScreenshotTest() {
     }
 }
 
-/** Charging, so the long line includes the translated "Charging" label as well as the percentage. */
+/** Long slot: only the percentage, even while the sample car is charging. */
 private fun batteryData(context: Context): LongTextComplicationData {
     val content = batteryContent(
         sampleSnapshot().copy(charging = true),
         nowMs = SCREENSHOT_NOW_MS,
     )
     val line = content.longText.resolve(context.resources)
-    val description = context.getString(R.string.complication_battery_description, line)
+    val description = context.getString(R.string.complication_battery_description, content.text)
     return LongTextComplicationData.Builder(
         PlainComplicationText.Builder(line).build(),
         PlainComplicationText.Builder(description).build(),
     )
+        .setMonochromaticImage(
+            MonochromaticImage.Builder(Icon.createWithResource(context, R.drawable.ic_car)).build(),
+        )
+        .build()
+}
+
+private fun batteryRing(context: Context): RangedValueComplicationData {
+    val content = batteryContent(sampleSnapshot(), nowMs = SCREENSHOT_NOW_MS)
+    val description = context.getString(R.string.complication_battery_description, content.text)
+    return RangedValueComplicationData.Builder(
+        content.value,
+        0f,
+        100f,
+        PlainComplicationText.Builder(description).build(),
+    )
+        .setText(PlainComplicationText.Builder(content.text).build())
         .setMonochromaticImage(
             MonochromaticImage.Builder(Icon.createWithResource(context, R.drawable.ic_car)).build(),
         )

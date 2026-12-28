@@ -1,34 +1,25 @@
 package dev.giack.teslawear.complication
 
 import androidx.annotation.DrawableRes
-import androidx.wear.watchface.complications.data.CountUpTimeReference
-import androidx.wear.watchface.complications.data.TimeDifferenceComplicationText
-import androidx.wear.watchface.complications.data.TimeDifferenceStyle
+import androidx.annotation.StringRes
 import dev.giack.teslawear.R
-import dev.giack.teslawear.core.Age
-import dev.giack.teslawear.core.ChargeInfo
-import dev.giack.teslawear.core.chargeInfo
 import dev.giack.teslawear.core.COMPLICATION_COMMANDS
+import dev.giack.teslawear.core.ConnectionStatus
 import dev.giack.teslawear.core.QuickAction
 import dev.giack.teslawear.core.Snapshot
+import dev.giack.teslawear.core.connectionStatus
 import dev.giack.teslawear.ui.UiText
 import dev.giack.teslawear.ui.text
-import java.time.Instant
-import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 /**
  * What the car-battery complication draws from the stored snapshot.
- * [text] is the percentage on the ring and in a short slot. [title] is a lightning mark while the
- * car is charging, and nothing otherwise: the range overflowed the ring on most faces. [longText] joins the percentage, the range when it is known, and
- * a charging label. [updatedAtMs] is the instant the long slot's age counts up from; null means a
- * dash and no age.
+ * Every slot shows only the percentage (or a dash). Range, charging details and data age stay
+ * off the watch face so the complication stays readable on a small round screen.
  */
 data class BatteryContent(
     val value: Float,
     val text: String,
-    val rangeKm: Int?,
-    val charging: Boolean,
     val title: UiText?,
     val longText: UiText,
     val updatedAtMs: Long?,
@@ -49,6 +40,7 @@ enum class ComplicationSlot {
     CHARGE_PORT_COMMAND,
     CHARGING_COMMAND,
     CLOSURES,
+    CONNECTION,
 }
 
 /** What a tap does. Neither value sends a command. */
@@ -58,7 +50,7 @@ sealed class ComplicationTap {
 }
 
 /** Icon for a status or command complication. [UNKNOWN] is a dash, not a lock, fan or shield. */
-enum class StatusGlyph { LOCKED, UNLOCKED, FAN, SENTRY, FRUNK, TRUNK, PLUG, BATTERY, DOOR, UNKNOWN }
+enum class StatusGlyph { LOCKED, UNLOCKED, FAN, SENTRY, FRUNK, TRUNK, PLUG, BATTERY, DOOR, LINK, UNKNOWN }
 
 /**
  * Short text is what the watch face draws. [spoken] is the longer phrase in the content description,
@@ -72,7 +64,7 @@ data class StatusComplication(
 )
 
 fun complicationTap(slot: ComplicationSlot): ComplicationTap = when (slot) {
-    ComplicationSlot.BATTERY, ComplicationSlot.LOCK_STATUS, ComplicationSlot.CLOSURES -> ComplicationTap.OpenApp
+    ComplicationSlot.BATTERY, ComplicationSlot.LOCK_STATUS, ComplicationSlot.CLOSURES, ComplicationSlot.CONNECTION -> ComplicationTap.OpenApp
     ComplicationSlot.CLIMATE -> ComplicationTap.HoldToConfirm(QuickAction.CLIMATE)
     ComplicationSlot.LOCK_COMMAND -> ComplicationTap.HoldToConfirm(QuickAction.LOCK)
     ComplicationSlot.CLIMATE_COMMAND -> ComplicationTap.HoldToConfirm(QuickAction.CLIMATE)
@@ -94,77 +86,56 @@ fun glyphDrawable(glyph: StatusGlyph): Int = when (glyph) {
     StatusGlyph.PLUG -> R.drawable.ic_plug
     StatusGlyph.BATTERY -> R.drawable.ic_battery
     StatusGlyph.DOOR -> R.drawable.ic_door
+    StatusGlyph.LINK -> R.drawable.ic_link
     StatusGlyph.UNKNOWN -> R.drawable.ic_unknown
 }
 
 fun batteryContent(s: Snapshot?, nowMs: Long = System.currentTimeMillis(), carName: String? = null): BatteryContent {
-    val name = carName?.takeIf { it.isNotBlank() }
+    // carName and nowMs stay on the signature so callers do not change; the face itself is only the percent.
     val pct = s?.batteryPct ?: return BatteryContent(
         value = 0f,
         text = NO_DATA,
-        rangeKm = null,
-        charging = false,
         title = null,
-        longText = name?.let { UiText.Raw(it) } ?: UiText.Raw(NO_DATA),
+        longText = UiText.Raw(NO_DATA),
         updatedAtMs = null,
     )
-    val charging = s.charging == true
-    val rangeKm = s.rangeKm
     val percent = "$pct%"
     return BatteryContent(
         value = pct.toFloat(),
         text = percent,
-        rangeKm = rangeKm,
-        charging = charging,
-        title = if (charging) CHARGING_MARK else null,
-        longText = withCarName(name, batteryLongText(percent, rangeKm, charging, s.chargeInfo(nowMs))),
-        updatedAtMs = s.updatedAtMs,
+        title = null,
+        longText = UiText.Raw(percent),
+        updatedAtMs = null,
     )
 }
-
-/**
- * "78% · 320 km", and a charging label on the end while the car is charging. While charging, the
- * percentage also shows the limit it is heading to ("78% → 80%"), and the label becomes the time
- * it should get there when the car gave one.
- */
-private fun withCarName(name: String?, text: UiText): UiText =
-    if (name == null) text else UiText.Joined(listOf(UiText.Raw(name), text), " · ")
-
-private fun batteryLongText(percent: String, rangeKm: Int?, charging: Boolean, charge: ChargeInfo?): UiText {
-    val limit = charge?.limitPct?.takeIf { charging }
-    val done = charge?.doneAtMs?.takeIf { charging }
-    val parts = buildList {
-        add(UiText.Raw(if (limit != null) "$percent \u2192 $limit%" else percent))
-        if (rangeKm != null) add(text(R.string.complication_battery_range_km, rangeKm))
-        when {
-            done != null -> add(text(R.string.charge_ready_at, UiText.Clock(done)))
-            charging -> add(text(R.string.complication_battery_charging))
-        }
-    }
-    return if (parts.size == 1) parts.single() else UiText.Joined(parts, " · ")
-}
-
-/**
- * Age of the saved reading, in the same steps as the rest of the app.
- * The long slot does not draw this string: it counts up from [updatedAtMs] with
- * [batteryDataAgeText], so the face advances without a new snapshot read.
- */
-fun batteryDataAge(updatedAtMs: Long, nowMs: Long): Age = Age.of(updatedAtMs, nowMs)
-
-/** Time since [updatedAtMs]. The watch face redraws it; the provider is not called again. */
-fun batteryDataAgeText(updatedAtMs: Long): TimeDifferenceComplicationText =
-    TimeDifferenceComplicationText.Builder(
-        TimeDifferenceStyle.SHORT_SINGLE_UNIT,
-        CountUpTimeReference(Instant.ofEpochMilli(updatedAtMs)),
-    )
-        .setMinimumTimeUnit(TimeUnit.MINUTES)
-        .setDisplayAsNow(true)
-        .build()
 
 private const val NO_DATA = "--"
 
-/** The ring's title while the car is charging. */
-private val CHARGING_MARK = UiText.Raw("\u26A1")
+/** Compact connection status for the dedicated complication. A tap opens the app and never wakes the car. */
+fun connectionContent(s: Snapshot?): StatusComplication {
+    val tap = complicationTap(ComplicationSlot.CONNECTION)
+    if (s == null) return StatusComplication(UiText.Raw(NO_DATA), text(R.string.complication_no_data), StatusGlyph.UNKNOWN, tap)
+    val status = s.connectionStatus()
+    val short = text(connectionShortLabel(status))
+    val spoken = text(connectionHomeLabel(status))
+    return StatusComplication(short, spoken, StatusGlyph.LINK, tap)
+}
+
+@StringRes
+fun connectionHomeLabel(status: ConnectionStatus): Int = when (status) {
+    ConnectionStatus.BLUETOOTH -> R.string.connection_bluetooth
+    ConnectionStatus.ONLINE -> R.string.connection_online
+    ConnectionStatus.ASLEEP -> R.string.connection_asleep
+    ConnectionStatus.OFFLINE -> R.string.connection_offline
+}
+
+@StringRes
+fun connectionShortLabel(status: ConnectionStatus): Int = when (status) {
+    ConnectionStatus.BLUETOOTH -> R.string.complication_connection_bluetooth
+    ConnectionStatus.ONLINE -> R.string.complication_connection_online
+    ConnectionStatus.ASLEEP -> R.string.complication_connection_asleep
+    ConnectionStatus.OFFLINE -> R.string.complication_connection_offline
+}
 
 fun climateContent(s: Snapshot?): ClimateContent {
     // Asleep data is from before the car slept, so a temperature here would be a claim we cannot make.

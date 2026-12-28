@@ -1,6 +1,7 @@
 package dev.giack.teslawear.core.fleet
 
 import dev.giack.teslawear.core.Channel
+import dev.giack.teslawear.core.ConnectionStatus
 import dev.giack.teslawear.core.Snapshot
 import dev.giack.teslawear.core.chargeDoneAt
 import dev.giack.teslawear.core.setup.CarModel
@@ -53,6 +54,7 @@ object VehicleDataMapper {
             asleep = false,
             updatedAtMs = nowMs,
             channel = Channel.CLOUD,
+            connection = ConnectionStatus.ONLINE,
             carConfig = response.obj("vehicle_config")?.let(::carConfig),
         )
     }

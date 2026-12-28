@@ -52,6 +52,11 @@ data class Snapshot(
      */
     val pendingCommand: String? = null,
     val channel: Channel,
+    /**
+     * Last observed link: Bluetooth, Fleet online, asleep, or offline. Null on snapshots saved
+     * before this field existed; [connectionStatus] then falls back to [channel] and [asleep].
+     */
+    val connection: ConnectionStatus? = null,
     /** Configuration read through Fleet mode; not persisted (the Setup state keeps the car profile). */
     val carConfig: FleetCarConfig? = null,
 ) {
@@ -83,6 +88,7 @@ data class Snapshot(
         actedAtMs = newer.actedAtMs ?: actedAtMs,
         pendingCommand = newer.pendingCommand ?: pendingCommand,
         channel = newer.channel,
+        connection = newer.connection ?: connection,
     )
 
     /** When the car was last heard from, data or an asleep answer. */
@@ -96,7 +102,10 @@ data class Snapshot(
  */
 fun Snapshot.afterCommand(cmd: VehicleCommand, nowMs: Long, channel: Channel): Snapshot {
     val code = cmd.stateCode() ?: return this
-    return withExpected(code).copy(asleep = false, actedAtMs = nowMs, pendingCommand = code, channel = channel)
+    return withExpected(code).copy(
+        asleep = false, actedAtMs = nowMs, pendingCommand = code, channel = channel,
+        connection = if (channel == Channel.BLE) ConnectionStatus.BLUETOOTH else ConnectionStatus.ONLINE,
+    )
 }
 
 /** A wake succeeded. Clears [asleep] without pretending a new state read happened. */

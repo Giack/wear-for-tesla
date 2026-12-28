@@ -18,6 +18,7 @@ import androidx.wear.watchface.complications.rendering.ComplicationDrawable
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.giack.teslawear.R
 import dev.giack.teslawear.core.Channel
+import dev.giack.teslawear.core.ConnectionStatus
 import dev.giack.teslawear.core.Snapshot
 import dev.giack.teslawear.core.setup.CarModel
 import dev.giack.teslawear.core.usage.BudgetLevel
@@ -53,6 +54,7 @@ internal fun sampleSnapshot(): Snapshot = Snapshot(
     windowsOpen = false,
     updatedAtMs = SCREENSHOT_NOW_MS - 2 * 60_000,
     channel = Channel.BLE,
+    connection = ConnectionStatus.BLUETOOTH,
 )
 
 enum class ScreenshotLocale {

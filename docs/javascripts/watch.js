@@ -238,6 +238,7 @@
   function renderHome(c) {
     return '<p class="car-name"><strong>' + esc(c.name) + "</strong><span>" + esc(c.model) + '</span><em class="ble-tag">BLE</em></p>' +
       '<p class="status"' + (c.locked ? "" : ' data-unlocked="true"') + ">" + (c.locked ? "Locked" : "Unlocked") + "</p>" +
+      '<p class="link-status">Bluetooth</p>' +
       carReel(c) +
       carDots() +
       '<p class="readout"><span class="pct">' + c.battery + '%</span><span class="range">' + c.rangeKm + " km</span></p>" +

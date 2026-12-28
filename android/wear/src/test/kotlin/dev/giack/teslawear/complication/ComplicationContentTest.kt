@@ -1,21 +1,17 @@
 package dev.giack.teslawear.complication
 
 import dev.giack.teslawear.R
-import dev.giack.teslawear.core.Age
 import dev.giack.teslawear.core.COMPLICATION_COMMANDS
 import dev.giack.teslawear.core.Channel
+import dev.giack.teslawear.core.ConnectionStatus
 import dev.giack.teslawear.core.QuickAction
 import dev.giack.teslawear.core.Snapshot
 import dev.giack.teslawear.ui.UiText
 import dev.giack.teslawear.ui.text
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.Instant
-import java.util.concurrent.TimeUnit
 
 class ComplicationContentTest {
     private fun snap(
@@ -42,69 +38,54 @@ class ComplicationContentTest {
     private val closed = text(R.string.complication_closed)
 
     private val dash = UiText.Raw("--")
-    private val bolt = UiText.Raw("\u26A1")
-    private fun range(km: Int) = text(R.string.complication_battery_range_km, km)
-    private fun chargingLabel() = text(R.string.complication_battery_charging)
 
     @Test fun batteryRingShowsOnlyThePercentNotTheRange() {
         val shown = batteryContent(snap(battery = 78, range = 320))
         assertEquals(78f, shown.value)
         assertEquals("78%", shown.text)
-        assertEquals(320, shown.rangeKm)
-        assertEquals(false, shown.charging)
-        // The range overflowed the ring on most faces; it stays in the long slot.
         assertNull(shown.title)
-        assertEquals(UiText.Joined(listOf(UiText.Raw("78%"), range(320)), " · "), shown.longText)
+        assertEquals(UiText.Raw("78%"), shown.longText)
     }
 
-    @Test fun batteryChargingTitlesTheRingWithALightningMarkAndKeepsTheRangeOnTheLongLine() {
+    @Test fun batteryChargingStillShowsOnlyThePercent() {
         val shown = batteryContent(snap(battery = 78, range = 320, charging = true))
-        assertEquals(true, shown.charging)
-        assertEquals(bolt, shown.title)
-        assertEquals(
-            UiText.Joined(listOf(UiText.Raw("78%"), range(320), chargingLabel()), " · "),
-            shown.longText,
-        )
+        assertEquals("78%", shown.text)
+        assertNull(shown.title)
+        assertEquals(UiText.Raw("78%"), shown.longText)
     }
 
-    @Test fun batteryChargingShowsTheLimitAndWhenItShouldGetThere() {
+    @Test fun batteryChargingDoesNotShowTheLimitRangeOrReadyTime() {
         val s = snap(battery = 62, range = 250, charging = true).copy(chargeLimitPct = 80, chargeDoneAtMs = 5_000_000)
         val shown = batteryContent(s, nowMs = 1_000)
         assertEquals("62%", shown.text)
-        assertEquals(
-            UiText.Joined(listOf(UiText.Raw("62% \u2192 80%"), range(250), text(R.string.charge_ready_at, UiText.Clock(5_000_000))), " · "),
-            shown.longText,
-        )
-        // Past the estimate: the limit stays, the time gives way to the plain charging label.
-        val late = batteryContent(s, nowMs = 6_000_000)
-        assertEquals(UiText.Joined(listOf(UiText.Raw("62% \u2192 80%"), range(250), chargingLabel()), " · "), late.longText)
+        assertEquals(UiText.Raw("62%"), shown.longText)
+        assertEquals(UiText.Raw("62%"), batteryContent(s, nowMs = 6_000_000).longText)
     }
 
     @Test fun batteryNotChargingLeavesTheLimitOut() {
         val s = snap(battery = 62, range = 250, charging = false).copy(chargeLimitPct = 80)
-        assertEquals(UiText.Joined(listOf(UiText.Raw("62%"), range(250)), " · "), batteryContent(s).longText)
+        assertEquals(UiText.Raw("62%"), batteryContent(s).longText)
     }
 
-    @Test fun batteryChargingWithoutRangeStillLabelsTheLongLine() {
+    @Test fun batteryChargingWithoutRangeStillShowsOnlyThePercent() {
         val shown = batteryContent(snap(battery = 64, charging = true))
-        assertNull(shown.rangeKm)
-        assertEquals(bolt, shown.title)
-        assertEquals(UiText.Joined(listOf(UiText.Raw("64%"), chargingLabel()), " · "), shown.longText)
+        assertNull(shown.title)
+        assertEquals(UiText.Raw("64%"), shown.longText)
     }
 
     @Test fun batteryMissingRangeHasNoTitle() {
         val shown = batteryContent(snap(battery = 78, charging = false))
-        assertNull(shown.rangeKm)
         assertNull(shown.title)
         assertEquals(UiText.Raw("78%"), shown.longText)
         assertEquals("78%", shown.text)
     }
 
-    @Test fun batteryLongTextNamesTheActiveCar() {
+    @Test fun batteryLongTextStaysThePercentEvenWhenTheCarHasAName() {
         val plain = batteryContent(snap(battery = 78, range = 320))
         val named = batteryContent(snap(battery = 78, range = 320), carName = "Rosso")
-        assertEquals(UiText.Joined(listOf(UiText.Raw("Rosso"), plain.longText), " · "), named.longText)
-        assertEquals(UiText.Raw("Rosso"), batteryContent(null, carName = "Rosso").longText)
+        assertEquals(plain.longText, named.longText)
+        assertEquals(UiText.Raw("78%"), named.longText)
+        assertEquals(dash, batteryContent(null, carName = "Rosso").longText)
         assertEquals(plain.longText, batteryContent(snap(battery = 78, range = 320), carName = " ").longText)
     }
 
@@ -112,8 +93,6 @@ class ComplicationContentTest {
         val shown = batteryContent(null)
         assertEquals(0f, shown.value)
         assertEquals("--", shown.text)
-        assertNull(shown.rangeKm)
-        assertEquals(false, shown.charging)
         assertNull(shown.title)
         assertEquals(dash, shown.longText)
         assertNull(shown.updatedAtMs)
@@ -127,29 +106,10 @@ class ComplicationContentTest {
         assertNull(shown.updatedAtMs)
     }
 
-    @Test fun batteryAgeFollowsTheSnapshotClock() {
-        val updated = 1_700_000_000_000L
-        val shown = batteryContent(snap(battery = 78, range = 320, updatedAtMs = updated))
-        assertEquals(updated, shown.updatedAtMs)
-        val at = shown.updatedAtMs!!
-        assertEquals(Age.Now, batteryDataAge(at, at + 30_000))
-        assertEquals(Age.Minutes(5), batteryDataAge(at, at + 5 * 60_000))
-        assertEquals(Age.Hours(2), batteryDataAge(at, at + 2 * 3_600_000))
-        assertEquals(Age.Yesterday, batteryDataAge(at, at + 26 * 3_600_000))
-        assertEquals(Age.Days(3), batteryDataAge(at, at + 3 * 24 * 3_600_000))
-    }
-
-    @Test fun batteryAgeTextCountsUpFromTheReadingAndChangesWithoutANewSnapshot() {
-        val updated = Instant.parse("2026-12-08T12:00:00Z")
-        val age = batteryDataAgeText(updated.toEpochMilli())
-        // The minute floor is not a Kotlin property on this library build; the text staying put
-        // inside one minute, and changing on the next, is that floor.
-        assertEquals(TimeUnit.MINUTES, age.javaClass.getMethod("getMinimumTimeUnit").invoke(age))
-        // The text is a live difference from the reading, so it changes as the clock moves
-        // and stays put inside one minute of precision. No new snapshot is involved.
-        val sameMinute = updated.plusSeconds(70)
-        assertTrue(age.returnsSameText(sameMinute, sameMinute.plusSeconds(20)))
-        assertFalse(age.returnsSameText(sameMinute, updated.plusSeconds(130)))
+    @Test fun batteryDoesNotCarryADataAgeOnTheComplication() {
+        val shown = batteryContent(snap(battery = 78, range = 320, updatedAtMs = 1_700_000_000_000L))
+        assertNull(shown.updatedAtMs)
+        assertEquals(UiText.Raw("78%"), shown.longText)
     }
 
     @Test fun climateOnShowsCabinTemperature() =
@@ -375,6 +335,56 @@ class ComplicationContentTest {
         assertEquals(ComplicationTap.HoldToConfirm(QuickAction.TRUNK), complicationTap(ComplicationSlot.TRUNK_COMMAND))
         assertEquals(ComplicationTap.HoldToConfirm(QuickAction.CHARGE_PORT), complicationTap(ComplicationSlot.CHARGE_PORT_COMMAND))
         assertEquals(ComplicationTap.HoldToConfirm(QuickAction.CHARGING), complicationTap(ComplicationSlot.CHARGING_COMMAND))
+        assertEquals(ComplicationTap.OpenApp, complicationTap(ComplicationSlot.CONNECTION))
+    }
+
+    @Test fun connectionComplicationShowsCompactObservedStates() {
+        val bluetooth = connectionContent(snap().copy(channel = Channel.BLE, connection = ConnectionStatus.BLUETOOTH))
+        assertEquals(text(R.string.complication_connection_bluetooth), bluetooth.shortText)
+        assertEquals(text(R.string.connection_bluetooth), bluetooth.spoken)
+        assertEquals(StatusGlyph.LINK, bluetooth.glyph)
+        assertEquals(ComplicationTap.OpenApp, bluetooth.tap)
+
+        val online = connectionContent(snap().copy(channel = Channel.CLOUD, connection = ConnectionStatus.ONLINE, asleep = false))
+        assertEquals(text(R.string.complication_connection_online), online.shortText)
+        assertEquals(StatusGlyph.LINK, online.glyph)
+
+        val asleep = connectionContent(snap().copy(asleep = true, connection = ConnectionStatus.ASLEEP, channel = Channel.CLOUD))
+        assertEquals(text(R.string.complication_connection_asleep), asleep.shortText)
+        assertEquals(text(R.string.connection_asleep), asleep.spoken)
+
+        val offline = connectionContent(snap().copy(connection = ConnectionStatus.OFFLINE, channel = Channel.CLOUD))
+        assertEquals(text(R.string.complication_connection_offline), offline.shortText)
+        assertEquals(StatusGlyph.LINK, offline.glyph)
+    }
+
+    @Test fun connectionComplicationWithoutASnapshotIsADash() {
+        val shown = connectionContent(null)
+        assertEquals(dash, shown.shortText)
+        assertEquals(text(R.string.complication_no_data), shown.spoken)
+        assertEquals(StatusGlyph.UNKNOWN, shown.glyph)
+        assertEquals(ComplicationTap.OpenApp, shown.tap)
+    }
+
+    @Test fun connectionComplicationNeverInventsWifiOrCellular() {
+        val shown = connectionContent(snap().copy(channel = Channel.CLOUD, connection = ConnectionStatus.ONLINE))
+        val labels = listOf(
+            R.string.complication_connection_bluetooth,
+            R.string.complication_connection_online,
+            R.string.complication_connection_asleep,
+            R.string.complication_connection_offline,
+            R.string.connection_bluetooth,
+            R.string.connection_online,
+            R.string.connection_asleep,
+            R.string.connection_offline,
+        )
+        labels.forEach { id ->
+            val value = text(id)
+            assertNotEquals(UiText.Raw("Wi-Fi"), value)
+            assertNotEquals(UiText.Raw("WiFi"), value)
+            assertNotEquals(UiText.Raw("Cellular"), value)
+        }
+        assertEquals(text(R.string.complication_connection_online), shown.shortText)
     }
 }
 

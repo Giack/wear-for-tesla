@@ -2,6 +2,7 @@ package dev.giack.teslawear.ui
 
 import dev.giack.teslawear.R
 import dev.giack.teslawear.core.Channel
+import dev.giack.teslawear.core.ConnectionStatus
 import dev.giack.teslawear.core.CommandFollowUp
 import dev.giack.teslawear.core.QuickAction
 import dev.giack.teslawear.core.RefreshTrigger
@@ -52,6 +53,27 @@ class HomeControllerTest {
         assertEquals(78, c.ui.value.snapshot!!.batteryPct)
         assertEquals(UiText.Joined(listOf(text(R.string.status_locked)), " · "), c.ui.value.statusLine)
         assertEquals(text(R.string.home_updated, text(R.string.age_minutes, 3)), c.ui.value.updated)
+        assertEquals(text(R.string.connection_bluetooth), c.ui.value.connection)
+    }
+
+    @Test fun homeShowsFleetOnlineAsleepAndOfflineWithoutInventingRadio() = runTest {
+        val online = controller(stored = snap.copy(channel = Channel.CLOUD, asleep = false, connection = ConnectionStatus.ONLINE))
+        online.open()
+        assertEquals(text(R.string.connection_online), online.ui.value.connection)
+
+        val asleep = controller(fresh = snap.copy(channel = Channel.CLOUD, asleep = true, connection = ConnectionStatus.ASLEEP))
+        asleep.open()
+        assertEquals(text(R.string.connection_asleep), asleep.ui.value.connection)
+
+        val offline = controller(fresh = snap.copy(channel = Channel.CLOUD, connection = ConnectionStatus.OFFLINE))
+        offline.open()
+        assertEquals(text(R.string.connection_offline), offline.ui.value.connection)
+    }
+
+    @Test fun homeHidesConnectionWhenThereIsNoSnapshot() = runTest {
+        val c = controller(stored = null, fresh = null)
+        c.open()
+        assertEquals(null, c.ui.value.connection)
     }
 
     @Test fun homeShowsTheChargeLimitAndWhenChargingEnds() = runTest {

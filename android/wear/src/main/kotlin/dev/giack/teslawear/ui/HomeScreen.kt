@@ -46,7 +46,6 @@ import androidx.wear.compose.material3.TextButton
 import dev.giack.teslawear.R
 import dev.giack.teslawear.confirm.ConfirmActivity
 import dev.giack.teslawear.core.Armed
-import dev.giack.teslawear.core.Channel
 import dev.giack.teslawear.core.NearbyCommands
 import dev.giack.teslawear.core.isNearbySafe
 import dev.giack.teslawear.core.QuickAction
@@ -203,6 +202,20 @@ internal fun HomeContent(
                 Text(ui.statusLine?.string() ?: stringResource(modelName(model)).uppercase(), fontSize = 11.sp,
                     color = TeslaColors.Muted, letterSpacing = 1.sp)
             }
+            ui.connection?.let { connection ->
+                item {
+                    val spoken = stringResource(R.string.connection_description, connection.string())
+                    Text(
+                        connection.string(),
+                        fontSize = 11.sp,
+                        color = TeslaColors.Accent,
+                        letterSpacing = 0.6.sp,
+                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(0.84f).semantics { contentDescription = spoken },
+                    )
+                }
+            }
             item { CarView(frames, Modifier.fillMaxWidth(0.82f).height(64.dp)) }
             item {
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -262,8 +275,6 @@ internal fun HomeContent(
             }
             item {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 8.dp)) {
-                    s?.let { Text(stringResource(if (it.channel == Channel.BLE) R.string.channel_ble else R.string.channel_cloud), fontSize = 9.sp,
-                        color = if (it.channel == Channel.BLE) TeslaColors.Accent else TeslaColors.Muted) }
                     ui.updated?.let { Text(it.string(), fontSize = 10.sp, color = TeslaColors.Muted) }
                     ui.usageText?.let { usage -> Text(usage.string(), fontSize = 10.sp, color = when (ui.usageTone) {
                         BudgetLevel.OK -> TeslaColors.Muted
