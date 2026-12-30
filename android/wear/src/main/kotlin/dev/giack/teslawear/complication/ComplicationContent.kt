@@ -16,6 +16,9 @@ import kotlin.math.roundToInt
  * What the car-battery complication draws from the stored snapshot.
  * Every slot shows only the percentage (or a dash). Range, charging details and data age stay
  * off the watch face so the complication stays readable on a small round screen.
+ * With one car, compact slots show the car icon and percentage (no title). With multiple cars
+ * and a named active car, compact slots swap the car icon for the car name so watch faces only
+ * receive two elements (title and percentage).
  */
 data class BatteryContent(
     val value: Float,
@@ -23,6 +26,7 @@ data class BatteryContent(
     val title: UiText?,
     val longText: UiText,
     val updatedAtMs: Long?,
+    val showCompactIcon: Boolean = true,
 )
 
 data class ClimateContent(val text: UiText, val on: Boolean?)
@@ -90,22 +94,31 @@ fun glyphDrawable(glyph: StatusGlyph): Int = when (glyph) {
     StatusGlyph.UNKNOWN -> R.drawable.ic_unknown
 }
 
-fun batteryContent(s: Snapshot?, nowMs: Long = System.currentTimeMillis(), carName: String? = null): BatteryContent {
-    // carName and nowMs stay on the signature so callers do not change; the face itself is only the percent.
+fun batteryContent(
+    s: Snapshot?,
+    nowMs: Long = System.currentTimeMillis(),
+    carName: String? = null,
+    multipleCars: Boolean = false,
+): BatteryContent {
+    val label = carName?.trim()?.takeIf { multipleCars && it.isNotEmpty() }
+    val title = label?.let { UiText.Raw(it) }
+    val showCompactIcon = title == null
     val pct = s?.batteryPct ?: return BatteryContent(
         value = 0f,
         text = NO_DATA,
-        title = null,
+        title = title,
         longText = UiText.Raw(NO_DATA),
         updatedAtMs = null,
+        showCompactIcon = showCompactIcon,
     )
     val percent = "$pct%"
     return BatteryContent(
         value = pct.toFloat(),
         text = percent,
-        title = null,
+        title = title,
         longText = UiText.Raw(percent),
         updatedAtMs = null,
+        showCompactIcon = showCompactIcon,
     )
 }
 

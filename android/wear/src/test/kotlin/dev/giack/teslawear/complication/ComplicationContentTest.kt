@@ -9,8 +9,10 @@ import dev.giack.teslawear.core.Snapshot
 import dev.giack.teslawear.ui.UiText
 import dev.giack.teslawear.ui.text
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ComplicationContentTest {
@@ -85,8 +87,30 @@ class ComplicationContentTest {
         val named = batteryContent(snap(battery = 78, range = 320), carName = "Rosso")
         assertEquals(plain.longText, named.longText)
         assertEquals(UiText.Raw("78%"), named.longText)
+        assertNull(named.title)
+        assertTrue(named.showCompactIcon)
         assertEquals(dash, batteryContent(null, carName = "Rosso").longText)
         assertEquals(plain.longText, batteryContent(snap(battery = 78, range = 320), carName = " ").longText)
+    }
+
+    @Test fun batteryMultiCarSwapsCompactIconForCarNameWhenNamed() {
+        val withData = batteryContent(snap(battery = 78), carName = " Rosso ", multipleCars = true)
+        assertEquals("78%", withData.text)
+        assertEquals(UiText.Raw("Rosso"), withData.title)
+        assertFalse(withData.showCompactIcon)
+
+        val noData = batteryContent(null, carName = " Rosso ", multipleCars = true)
+        assertEquals(dash, noData.longText)
+        assertEquals(UiText.Raw("Rosso"), noData.title)
+        assertFalse(noData.showCompactIcon)
+
+        val blankName = batteryContent(snap(battery = 78), carName = "  ", multipleCars = true)
+        assertNull(blankName.title)
+        assertTrue(blankName.showCompactIcon)
+
+        val nullName = batteryContent(snap(battery = 78), carName = null, multipleCars = true)
+        assertNull(nullName.title)
+        assertTrue(nullName.showCompactIcon)
     }
 
     @Test fun batteryWithoutSnapshotIsADashWithNoAge() {
