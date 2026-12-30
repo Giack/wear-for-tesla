@@ -11,17 +11,23 @@ import dev.giack.teslawear.core.Progress
 import dev.giack.teslawear.core.QuickAction
 import dev.giack.teslawear.core.RefreshTrigger
 import dev.giack.teslawear.core.RouteOutcome
+import dev.giack.teslawear.core.ClimateSeason
+import dev.giack.teslawear.core.SeatCoolChoice
 import dev.giack.teslawear.core.SeatHeatChoice
 import dev.giack.teslawear.core.Snapshot
 import dev.giack.teslawear.core.autoSeatSupported
 import dev.giack.teslawear.core.chargeInfo
 import dev.giack.teslawear.core.seatChoice
 import dev.giack.teslawear.core.seatCommand
+import dev.giack.teslawear.core.seatCoolChoice
+import dev.giack.teslawear.core.showCabinOverheat
+import dev.giack.teslawear.core.showSeatCoolers
 import dev.giack.teslawear.core.showSeatHeaters
 import dev.giack.teslawear.core.showSteeringWheelHeater
 import dev.giack.teslawear.core.ToggleResolver
 import dev.giack.teslawear.core.afterOutcome
 import dev.giack.teslawear.core.stateCode
+import dev.giack.teslawear.protocol.CabinOverheatMode
 import dev.giack.teslawear.protocol.ClimateKeeperMode
 import dev.giack.teslawear.core.fleet.AuthRequiredException
 import dev.giack.teslawear.core.usage.BudgetLevel
@@ -59,6 +65,14 @@ data class HomeUi(
     val pendingSeatLeft: SeatHeatChoice? = null,
     /** Passenger seat heat the user cycled and has not confirmed. */
     val pendingSeatRight: SeatHeatChoice? = null,
+    /** Driver seat ventilation the user cycled and has not confirmed. */
+    val pendingCoolLeft: SeatCoolChoice? = null,
+    /** Passenger seat ventilation the user cycled and has not confirmed. */
+    val pendingCoolRight: SeatCoolChoice? = null,
+    /** Cabin Overheat Protection mode the user picked and has not confirmed. */
+    val pendingOverheat: CabinOverheatMode? = null,
+    /** Optional manual override for the adaptive climate panel (cold/hot). Null follows temperature. */
+    val climateSeasonOverride: ClimateSeason? = null,
     /** Climate Keeper mode the user picked and has not confirmed. */
     val pendingKeeper: ClimateKeeperMode? = null,
     val authRequired: Boolean = false,
@@ -220,6 +234,45 @@ class HomeController(
         _ui.value = _ui.value.copy(pendingKeeper = mode.takeUnless { known != null && it == known })
     }
 
+    /** Temporarily switches which seasonal climate controls are shown. Never sends a command. */
+    fun selectClimateSeason(season: ClimateSeason?) {
+        _ui.value = _ui.value.copy(climateSeasonOverride = season)
+    }
+
+    /** Cycles the driver or passenger seat ventilation on screen only, until [confirmSeatCooler]. */
+    fun cycleSeatCooler(left: Boolean) {
+        if (_ui.value.busy) return
+        val snap = _ui.value.snapshot
+        if (!snap.showSeatCoolers()) return
+        val known = snap.seatCoolChoice(left)
+        val pending = if (left) _ui.value.pendingCoolLeft else _ui.value.pendingCoolRight
+        val next = (pending ?: known).next()
+        val stored = next.takeUnless { it == known }
+        _ui.value = if (left) _ui.value.copy(pendingCoolLeft = stored) else _ui.value.copy(pendingCoolRight = stored)
+    }
+
+    /** Sends the cycled seat ventilation level. Does nothing when unchanged. */
+    suspend fun confirmSeatCooler(left: Boolean) {
+        if (_ui.value.busy) return
+        val pending = (if (left) _ui.value.pendingCoolLeft else _ui.value.pendingCoolRight) ?: return
+        run(VehicleCommand.SetSeatCooler(left, pending.level))
+    }
+
+    /** Picks a Cabin Overheat Protection mode on screen only, until [confirmOverheat]. */
+    fun selectOverheat(mode: CabinOverheatMode) {
+        if (_ui.value.busy) return
+        if (!_ui.value.snapshot.showCabinOverheat()) return
+        val known = _ui.value.snapshot?.cabinOverheatProtection
+        _ui.value = _ui.value.copy(pendingOverheat = mode.takeUnless { known != null && it == known })
+    }
+
+    /** Sends the picked Cabin Overheat Protection mode. */
+    suspend fun confirmOverheat() {
+        if (_ui.value.busy) return
+        val pending = _ui.value.pendingOverheat ?: return
+        run(VehicleCommand.SetCabinOverheatProtection(pending))
+    }
+
     /** Sends the picked Climate Keeper mode. */
     suspend fun confirmKeeper() {
         if (_ui.value.busy) return
@@ -271,13 +324,24 @@ class HomeController(
         val pendingSeatRight = _ui.value.pendingSeatRight.takeUnless {
             ok && seatPendingCleared(command, left = false, it)
         }
+        val pendingCoolLeft = _ui.value.pendingCoolLeft.takeUnless {
+            ok && command is VehicleCommand.SetSeatCooler && command.left && it?.level == command.level
+        }
+        val pendingCoolRight = _ui.value.pendingCoolRight.takeUnless {
+            ok && command is VehicleCommand.SetSeatCooler && !command.left && it?.level == command.level
+        }
+        val pendingOverheat = _ui.value.pendingOverheat.takeUnless {
+            ok && command is VehicleCommand.SetCabinOverheatProtection && it == command.mode
+        }
         val pendingKeeper = _ui.value.pendingKeeper.takeUnless {
             ok && command is VehicleCommand.SetClimateKeeper && it == command.mode
         }
         _ui.value = _ui.value.copy(
             message = message, messageIsError = message != null, pendingTemp = pending,
             pendingChargeLimit = pendingLimit, pendingChargingAmps = pendingAmps,
-            pendingSeatLeft = pendingSeatLeft, pendingSeatRight = pendingSeatRight, pendingKeeper = pendingKeeper,
+            pendingSeatLeft = pendingSeatLeft, pendingSeatRight = pendingSeatRight,
+            pendingCoolLeft = pendingCoolLeft, pendingCoolRight = pendingCoolRight,
+            pendingOverheat = pendingOverheat, pendingKeeper = pendingKeeper,
             authRequired = _ui.value.authRequired || outcome == RouteOutcome.AuthRequired,
         )
         val fresh = runCatching {

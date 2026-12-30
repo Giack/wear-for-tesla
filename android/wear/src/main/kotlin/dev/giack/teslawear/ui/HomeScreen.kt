@@ -4,12 +4,20 @@ import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import kotlinx.coroutines.delay
+import dev.giack.teslawear.core.ClimateSeason
+import dev.giack.teslawear.core.SeatCoolChoice
 import dev.giack.teslawear.core.SeatHeatChoice
 import dev.giack.teslawear.core.Snapshot
+import dev.giack.teslawear.core.cabinOverheatModes
+import dev.giack.teslawear.core.climateSeason
 import dev.giack.teslawear.core.seatChoice
 import dev.giack.teslawear.core.seatCommand
+import dev.giack.teslawear.core.seatCoolChoice
+import dev.giack.teslawear.core.showCabinOverheat
+import dev.giack.teslawear.core.showSeatCoolers
 import dev.giack.teslawear.core.showSeatHeaters
 import dev.giack.teslawear.core.showSteeringWheelHeater
+import dev.giack.teslawear.protocol.CabinOverheatMode
 import dev.giack.teslawear.protocol.ClimateKeeperMode
 import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.FilledTonalIconButton
@@ -136,6 +144,11 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleSteeringWheelHeater() = viewModelScope.launch { controller.toggleSteeringWheelHeater(); graph.notifySurfaces() }
     fun cycleSeat(left: Boolean) = controller.cycleSeat(left)
     fun confirmSeat(left: Boolean) = viewModelScope.launch { controller.confirmSeat(left); graph.notifySurfaces() }
+    fun selectClimateSeason(season: ClimateSeason?) = controller.selectClimateSeason(season)
+    fun cycleSeatCooler(left: Boolean) = controller.cycleSeatCooler(left)
+    fun confirmSeatCooler(left: Boolean) = viewModelScope.launch { controller.confirmSeatCooler(left); graph.notifySurfaces() }
+    fun selectOverheat(mode: CabinOverheatMode) = controller.selectOverheat(mode)
+    fun confirmOverheat() = viewModelScope.launch { controller.confirmOverheat(); graph.notifySurfaces() }
     fun selectKeeper(mode: ClimateKeeperMode) = controller.selectKeeper(mode)
     fun confirmKeeper() = viewModelScope.launch { controller.confirmKeeper(); graph.notifySurfaces() }
     fun refreshNow() = viewModelScope.launch { controller.refreshNow(); graph.notifySurfaces() }
@@ -168,6 +181,11 @@ fun HomeScreen(vm: HomeViewModel, onOpenSetup: () -> Unit, onOpenFindCar: () -> 
         onToggleSteeringWheel = vm::toggleSteeringWheelHeater,
         onCycleSeat = vm::cycleSeat,
         onConfirmSeat = vm::confirmSeat,
+        onSelectClimateSeason = vm::selectClimateSeason,
+        onCycleSeatCooler = vm::cycleSeatCooler,
+        onConfirmSeatCooler = vm::confirmSeatCooler,
+        onSelectOverheat = vm::selectOverheat,
+        onConfirmOverheat = vm::confirmOverheat,
         onSelectKeeper = vm::selectKeeper,
         onConfirmKeeper = vm::confirmKeeper,
         onCancelNearby = { vm.cancelNearby() },
@@ -205,6 +223,11 @@ internal fun HomeContent(
     onOpenFindCar: () -> Unit,
     onOpenVoice: () -> Unit,
     now: Long = System.currentTimeMillis(),
+    onSelectClimateSeason: (ClimateSeason?) -> Unit = {},
+    onCycleSeatCooler: (Boolean) -> Unit = {},
+    onConfirmSeatCooler: (Boolean) -> Unit = {},
+    onSelectOverheat: (CabinOverheatMode) -> Unit = {},
+    onConfirmOverheat: () -> Unit = {},
 ) {
     val s = ui.snapshot
     val state = rememberTransformingLazyColumnState()
@@ -300,16 +323,51 @@ internal fun HomeContent(
             if (nearbySupported) item { NearbySection(nearbyArmed, onCancelNearby, s, now) }
             item { ClimateSection(s, ui.pendingTemp, ui.busy, onAdjustTemp, onSend) }
             item {
-                WinterClimateControls(
-                    s = s,
-                    busy = ui.busy,
-                    pendingSeatLeft = ui.pendingSeatLeft,
-                    pendingSeatRight = ui.pendingSeatRight,
-                    onToggleMaxDefrost = onToggleMaxDefrost,
-                    onToggleSteeringWheel = onToggleSteeringWheel,
-                    onCycleSeat = onCycleSeat,
-                    onConfirmSeat = onConfirmSeat,
-                )
+                val autoSeason = s.climateSeason()
+                val shownSeason = ui.climateSeasonOverride ?: autoSeason
+                val hasOverride = ui.climateSeasonOverride != null
+                when (shownSeason) {
+                    ClimateSeason.COLD -> WinterClimateControls(
+                        s = s,
+                        busy = ui.busy,
+                        pendingSeatLeft = ui.pendingSeatLeft,
+                        pendingSeatRight = ui.pendingSeatRight,
+                        onToggleMaxDefrost = onToggleMaxDefrost,
+                        onToggleSteeringWheel = onToggleSteeringWheel,
+                        onCycleSeat = onCycleSeat,
+                        onConfirmSeat = onConfirmSeat,
+                        footer = {
+                            ClimateSeasonFooter(
+                                switchLabel = stringResource(R.string.climate_mode_hot),
+                                onSwitch = { onSelectClimateSeason(ClimateSeason.HOT) },
+                                onHide = if (hasOverride) ({ onSelectClimateSeason(null) }) else null,
+                            )
+                        },
+                    )
+                    ClimateSeason.HOT -> SummerClimateControls(
+                        s = s,
+                        busy = ui.busy,
+                        pendingCoolLeft = ui.pendingCoolLeft,
+                        pendingCoolRight = ui.pendingCoolRight,
+                        pendingOverheat = ui.pendingOverheat,
+                        onToggleWindows = { onSend(QuickAction.WINDOWS) },
+                        onCycleCooler = onCycleSeatCooler,
+                        onConfirmCooler = onConfirmSeatCooler,
+                        onSelectOverheat = onSelectOverheat,
+                        onConfirmOverheat = onConfirmOverheat,
+                        footer = {
+                            ClimateSeasonFooter(
+                                switchLabel = stringResource(R.string.climate_mode_cold),
+                                onSwitch = { onSelectClimateSeason(ClimateSeason.COLD) },
+                                onHide = if (hasOverride) ({ onSelectClimateSeason(null) }) else null,
+                            )
+                        },
+                    )
+                    ClimateSeason.MILD -> MildClimateChip(
+                        onShowCold = { onSelectClimateSeason(ClimateSeason.COLD) },
+                        onShowHot = { onSelectClimateSeason(ClimateSeason.HOT) },
+                    )
+                }
             }
             item {
                 ClimateKeeperControls(
@@ -492,6 +550,13 @@ internal fun ClimateSection(s: Snapshot?, pending: Float?, busy: Boolean, onAdju
             Text(s?.insideTempC?.let { temperatureText(it).string() } ?: "--", fontSize = 26.sp, fontWeight = FontWeight.ExtraLight)
             Text(stringResource(R.string.climate_inside), fontSize = 11.sp, color = TeslaColors.Muted, modifier = Modifier.padding(bottom = 5.dp))
         }
+        s?.outsideTempC?.let { outside ->
+            Text(
+                stringResource(R.string.climate_outside, temperatureText(outside).string()),
+                fontSize = 10.sp,
+                color = TeslaColors.Muted,
+            )
+        }
         val target = pending ?: s?.setTempC ?: HomeController.DEFAULT_TEMP
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(top = 4.dp)) {
@@ -529,6 +594,7 @@ internal fun WinterClimateControls(
     onToggleSteeringWheel: () -> Unit,
     onCycleSeat: (Boolean) -> Unit,
     onConfirmSeat: (Boolean) -> Unit,
+    footer: (@Composable () -> Unit)? = null,
 ) {
     val defrostOn = s?.maxDefrostOn == true
     val wheelOn = s?.steeringWheelHeater == true
@@ -589,7 +655,220 @@ internal fun WinterClimateControls(
                 )
             }
         }
+        footer?.invoke()
     }
+}
+
+/**
+ * Cooling climate: vent/close windows, ventilated front seats (when supported),
+ * and Cabin Overheat Protection (when allowed). Opening Home never sends these commands.
+ */
+@Composable
+internal fun SummerClimateControls(
+    s: Snapshot?,
+    busy: Boolean,
+    pendingCoolLeft: SeatCoolChoice?,
+    pendingCoolRight: SeatCoolChoice?,
+    pendingOverheat: CabinOverheatMode?,
+    onToggleWindows: () -> Unit,
+    onCycleCooler: (Boolean) -> Unit,
+    onConfirmCooler: (Boolean) -> Unit,
+    onSelectOverheat: (CabinOverheatMode) -> Unit,
+    onConfirmOverheat: () -> Unit,
+    footer: (@Composable () -> Unit)? = null,
+) {
+    val windowsOpen = s?.windowsOpen == true
+    val selectedOverheat = pendingOverheat ?: s?.cabinOverheatProtection
+    val overheatConfirm = pendingOverheat?.let { commandText(VehicleCommand.SetCabinOverheatProtection(it)).string() }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .padding(top = 8.dp)
+            .fillMaxWidth(0.90f)
+            .background(TeslaColors.Chip.copy(alpha = 0.6f), RoundedCornerShape(24.dp))
+            .padding(vertical = 8.dp),
+    ) {
+        Text(stringResource(R.string.climate_summer), fontSize = 10.sp, letterSpacing = 1.sp, color = TeslaColors.Muted)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
+            WinterHold(
+                icon = R.drawable.ic_vent,
+                label = stringResource(if (windowsOpen) R.string.command_close_windows else R.string.command_vent_windows),
+                caption = stringResource(if (windowsOpen) R.string.climate_close_windows else R.string.climate_vent),
+                active = windowsOpen,
+                enabled = !busy,
+                onConfirmed = onToggleWindows,
+            )
+        }
+        if (s.showSeatCoolers()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = 4.dp).fillMaxWidth(0.94f),
+            ) {
+                SeatCoolChip(
+                    heading = stringResource(R.string.climate_seat_driver),
+                    shown = pendingCoolLeft ?: s.seatCoolChoice(left = true),
+                    pending = pendingCoolLeft != null,
+                    confirm = pendingCoolLeft?.let { commandText(VehicleCommand.SetSeatCooler(true, it.level)).string() },
+                    busy = busy,
+                    onCycle = { onCycleCooler(true) },
+                    onConfirm = { onConfirmCooler(true) },
+                    modifier = Modifier.weight(1f),
+                )
+                SeatCoolChip(
+                    heading = stringResource(R.string.climate_seat_passenger),
+                    shown = pendingCoolRight ?: s.seatCoolChoice(left = false),
+                    pending = pendingCoolRight != null,
+                    confirm = pendingCoolRight?.let { commandText(VehicleCommand.SetSeatCooler(false, it.level)).string() },
+                    busy = busy,
+                    onCycle = { onCycleCooler(false) },
+                    onConfirm = { onConfirmCooler(false) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        if (s.showCabinOverheat()) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 6.dp)) {
+                Text(stringResource(R.string.climate_overheat), fontSize = 10.sp, color = TeslaColors.Muted)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 2.dp)) {
+                    s.cabinOverheatModes().forEach { mode ->
+                        OverheatChip(mode, selectedOverheat == mode, busy, onSelectOverheat)
+                    }
+                }
+                if (overheatConfirm != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(top = 2.dp),
+                    ) {
+                        HoldToConfirmButton(R.drawable.ic_check, overheatConfirm, active = true, size = 28.dp, enabled = !busy, onConfirmed = onConfirmOverheat)
+                        Text(stringResource(R.string.charge_hold_to_set), fontSize = 11.sp, color = TeslaColors.Accent, maxLines = 1)
+                    }
+                }
+            }
+        }
+        footer?.invoke()
+    }
+}
+
+@Composable
+private fun SeatCoolChip(
+    heading: String,
+    shown: SeatCoolChoice,
+    pending: Boolean,
+    confirm: String?,
+    busy: Boolean,
+    onCycle: () -> Unit,
+    onConfirm: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cycleLabel = stringResource(R.string.climate_seat_cool_cycle, heading)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+        modifier = modifier,
+    ) {
+        Text(heading, fontSize = 10.sp, color = TeslaColors.Muted, maxLines = 1)
+        Text(
+            seatCoolChoiceText(shown),
+            fontSize = 13.sp,
+            color = if (pending) TeslaColors.Accent else TeslaColors.Ink,
+            modifier = Modifier
+                .background(TeslaColors.Chip, RoundedCornerShape(12.dp))
+                .clickable(enabled = !busy, onClick = onCycle)
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .semantics { contentDescription = cycleLabel },
+        )
+        if (confirm != null) {
+            HoldToConfirmButton(R.drawable.ic_check, confirm, active = true, size = 28.dp, enabled = !busy, onConfirmed = onConfirm)
+        }
+    }
+}
+
+@Composable
+private fun seatCoolChoiceText(choice: SeatCoolChoice): String = stringResource(
+    when (choice) {
+        SeatCoolChoice.OFF -> R.string.climate_seat_off
+        SeatCoolChoice.LOW -> R.string.climate_seat_low
+        SeatCoolChoice.MED -> R.string.climate_seat_med
+        SeatCoolChoice.HIGH -> R.string.climate_seat_high
+    },
+)
+
+@Composable
+private fun OverheatChip(
+    mode: CabinOverheatMode,
+    selected: Boolean,
+    busy: Boolean,
+    onSelect: (CabinOverheatMode) -> Unit,
+) {
+    val label = stringResource(overheatLabel(mode))
+    Text(
+        label,
+        fontSize = 11.sp,
+        color = if (selected) TeslaColors.Ink else TeslaColors.Muted,
+        modifier = Modifier
+            .background(if (selected) TeslaColors.Accent else TeslaColors.Chip, RoundedCornerShape(12.dp))
+            .clickable(enabled = !busy) { onSelect(mode) }
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .semantics { contentDescription = label },
+    )
+}
+
+@Composable
+internal fun MildClimateChip(onShowCold: () -> Unit, onShowHot: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        modifier = Modifier
+            .padding(top = 8.dp)
+            .fillMaxWidth(0.76f)
+            .background(TeslaColors.Chip.copy(alpha = 0.6f), RoundedCornerShape(24.dp))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    ) {
+        SeasonPill(stringResource(R.string.climate_mode_cold), onShowCold)
+        SeasonPill(stringResource(R.string.climate_mode_hot), onShowHot)
+    }
+}
+
+@Composable
+private fun ClimateSeasonFooter(switchLabel: String, onSwitch: () -> Unit, onHide: (() -> Unit)?) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        modifier = Modifier.padding(top = 6.dp),
+    ) {
+        Text(
+            switchLabel,
+            fontSize = 10.sp,
+            color = TeslaColors.Muted,
+            modifier = Modifier
+                .clickable(onClick = onSwitch)
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+        )
+        if (onHide != null) {
+            Text(
+                stringResource(R.string.climate_mode_hide),
+                fontSize = 10.sp,
+                color = TeslaColors.Muted,
+                modifier = Modifier
+                    .clickable(onClick = onHide)
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SeasonPill(label: String, onClick: () -> Unit) {
+    Text(
+        label,
+        fontSize = 11.sp,
+        color = TeslaColors.Ink,
+        modifier = Modifier
+            .background(TeslaColors.Chip, RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    )
 }
 
 /** Climate Keeper: Off, Keep, Dog, Camp. Tap selects; hold sends. Opening Home never sends this. */

@@ -7,6 +7,7 @@ import dev.giack.teslawear.core.Channel
 import dev.giack.teslawear.core.ConnectionStatus
 import dev.giack.teslawear.core.Snapshot
 import dev.giack.teslawear.core.chargeDoneAt
+import dev.giack.teslawear.protocol.CabinOverheatMode
 import dev.giack.teslawear.protocol.ClimateKeeperMode
 import kotlin.math.roundToInt
 
@@ -59,6 +60,7 @@ object BleStatusMapper {
             locked = if (closures.hasLocked()) closures.locked else null,
             climateOn = if (climate.hasIsClimateOn()) climate.isClimateOn else null,
             insideTempC = if (climate.hasInsideTempCelsius()) climate.insideTempCelsius else null,
+            outsideTempC = if (climate.hasOutsideTempCelsius()) climate.outsideTempCelsius else null,
             setTempC = if (climate.hasDriverTempSetting()) climate.driverTempSetting else null,
             maxDefrostOn = if (climatePresent) maxDefrostOn(climate) else null,
             steeringWheelHeater = if (climate.hasSteeringWheelHeater()) climate.steeringWheelHeater else null,
@@ -80,6 +82,25 @@ object BleStatusMapper {
                 !climatePresent -> null
                 climate.hasAutoSeatClimateLeft() || climate.hasAutoSeatClimateRight() -> true
                 else -> false
+            },
+            seatCoolerLeft = if (climate.hasSeatFanFrontLeft()) climate.seatFanFrontLeft else null,
+            seatCoolerRight = if (climate.hasSeatFanFrontRight()) climate.seatFanFrontRight else null,
+            seatCoolersSupported = when {
+                !climatePresent -> null
+                climate.hasSeatFanFrontLeft() || climate.hasSeatFanFrontRight() -> true
+                else -> false
+            },
+            cabinOverheatProtection = if (climatePresent) cabinOverheat(climate) else null,
+            cabinOverheatSupported = when {
+                !climatePresent -> null
+                climate.hasAllowCabinOverheatProtection() -> climate.allowCabinOverheatProtection
+                climate.hasCabinOverheatProtection() -> true
+                else -> null
+            },
+            cabinOverheatFanOnlySupported = when {
+                !climatePresent -> null
+                climate.hasSupportsFanOnlyCabinOverheatProtection() -> climate.supportsFanOnlyCabinOverheatProtection
+                else -> null
             },
             climateKeeper = if (climatePresent) climateKeeper(climate) else null,
             chargePortOpen = if (charge.hasChargePortDoorOpen()) charge.chargePortDoorOpen else null,
@@ -127,6 +148,16 @@ object BleStatusMapper {
             }
         }
         return if (climate.hasIsFrontDefrosterOn()) climate.isFrontDefrosterOn else null
+    }
+
+    private fun cabinOverheat(climate: Vehicle.ClimateState): CabinOverheatMode? {
+        if (!climate.hasCabinOverheatProtection()) return null
+        return when (climate.cabinOverheatProtection) {
+            Vehicle.ClimateState.CabinOverheatProtection_E.CabinOverheatProtectionOff -> CabinOverheatMode.OFF
+            Vehicle.ClimateState.CabinOverheatProtection_E.CabinOverheatProtectionFanOnly -> CabinOverheatMode.FAN_ONLY
+            Vehicle.ClimateState.CabinOverheatProtection_E.CabinOverheatProtectionOn -> CabinOverheatMode.ON
+            else -> null
+        }
     }
 
     /** Camp is Party in the car's climate keeper oneof. */

@@ -1,6 +1,7 @@
 package dev.giack.teslawear.core.fleet
 
 import com.tesla.generated.carserver.server.CarServer
+import dev.giack.teslawear.protocol.CabinOverheatMode
 import dev.giack.teslawear.protocol.ClimateKeeperMode
 import dev.giack.teslawear.protocol.VehicleCommand
 import kotlinx.coroutines.test.runTest
@@ -214,6 +215,23 @@ class FleetApiClientTest {
                 CarServer.HvacClimateKeeperAction.ClimateKeeperAction_E.ClimateKeeperAction_Camp,
                 action.hvacClimateKeeperAction.climateKeeperAction,
             )
+        }
+    }
+
+    @Test fun signedCommandPostsSeatCooler() = runTest {
+        assertSignedPayload(VehicleCommand.SetSeatCooler(left = false, level = 2).payload()) { action ->
+            assertTrue(action.hasHvacSeatCoolerActions())
+            val seat = action.hvacSeatCoolerActions.getHvacSeatCoolerAction(0)
+            assertEquals(CarServer.HvacSeatCoolerActions.HvacSeatCoolerLevel_E.HvacSeatCoolerLevel_Med, seat.seatCoolerLevel)
+            assertEquals(CarServer.HvacSeatCoolerActions.HvacSeatCoolerPosition_E.HvacSeatCoolerPosition_FrontRight, seat.seatPosition)
+        }
+    }
+
+    @Test fun signedCommandPostsCabinOverheat() = runTest {
+        assertSignedPayload(VehicleCommand.SetCabinOverheatProtection(CabinOverheatMode.FAN_ONLY).payload()) { action ->
+            assertTrue(action.hasSetCabinOverheatProtectionAction())
+            assertEquals(true, action.setCabinOverheatProtectionAction.on)
+            assertEquals(true, action.setCabinOverheatProtectionAction.fanOnly)
         }
     }
 

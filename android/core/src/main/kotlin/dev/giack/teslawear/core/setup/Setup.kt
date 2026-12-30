@@ -35,6 +35,9 @@ data class SetupState(
     /** Name Tesla gave the car. Empty until the account list has been read. */
     val activeName: String get() = active?.displayName?.trim().orEmpty()
 
+    /** True when the garage holds more than one car, so surfaces may need to tell them apart. */
+    val hasMultipleCars: Boolean get() = cars.size > 1
+
     /** Usable: Fleet mode reaches the car by VIN, otherwise a paired BLE key is needed. */
     val isConfigured: Boolean get() = car != null && (bleKey == BleKeyStatus.PAIRED || (fleetEnabled && car?.vin != null))
 

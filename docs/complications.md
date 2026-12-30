@@ -1,6 +1,6 @@
 # Complications
 
-Watch-face complications show the car without opening the app. Add them from the watch face editor. They are separate from the [Tile](tile.md). When the account has a name for the active car, that name is part of what the slot says. Changing the active car asks the complications to redraw. Showing them never wakes a car.
+Watch-face complications show the car without opening the app. Add them from the watch face editor. They are separate from the [Tile](tile.md). When the account has a name for the active car, that name stays in the screen-reader description. On the face itself, single-car setups show icon and value with no title so compact watch-face slots never hide the value; multi-car setups show the active car's name on the battery complication. Changing the active car asks the complications to redraw. Showing them never wakes a car.
 
 The battery complication can fill a ring, a short text slot or a long text slot. The others offer short text and an icon. Those are the slots the usual watch faces accept.
 
@@ -36,6 +36,10 @@ A ring slot shows the percentage on a 0–100 arc, and nothing else, so it fits 
 A short text slot shows the percentage.
 
 A long text slot shows the same percentage. Range, charging details and the age of the reading stay off this complication so the face stays uncluttered.
+
+With one car, every battery slot shows the car icon and the percentage with no title. With multiple cars and a named active car, the ring and short slots swap the car icon for the car name so watch faces only receive two elements (name and percentage); the long slot shows icon, name and percentage. If the active car has no name, it falls back to the car icon.
+
+The other complications (climate, lock, connection, closures and quick commands) always keep their icon and short state text without a title, even with multiple cars, so each control stays recognizable.
 
 With no saved reading the slot shows a dash.
 

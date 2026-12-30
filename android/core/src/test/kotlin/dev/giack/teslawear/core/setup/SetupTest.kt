@@ -106,6 +106,17 @@ class SetupTest {
         assertEquals("S0123456789abcdefC", setup.state.car?.localName)
         assertEquals(false, setup.state.fleetEnabled)
     }
+
+    @Test fun hasMultipleCarsIsTrueOnlyWithTwoOrMoreCars() {
+        val setup = Setup(store)
+        assertEquals(false, setup.state.hasMultipleCars)
+
+        setup.chooseCar(Car(localName = "S594b5b8d14ca042bC"))
+        assertEquals(false, setup.state.hasMultipleCars)
+
+        setup.chooseCar(Car(localName = "S0123456789abcdefC"))
+        assertEquals(true, setup.state.hasMultipleCars)
+    }
 }
 
 class MemorySetupStore(var saved: SetupState? = null) : SetupStore {

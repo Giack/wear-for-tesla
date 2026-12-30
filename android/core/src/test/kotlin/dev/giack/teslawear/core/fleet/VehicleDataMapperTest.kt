@@ -3,6 +3,7 @@ package dev.giack.teslawear.core.fleet
 import dev.giack.teslawear.core.Channel
 import dev.giack.teslawear.core.ConnectionStatus
 import dev.giack.teslawear.core.setup.CarModel
+import dev.giack.teslawear.protocol.CabinOverheatMode
 import dev.giack.teslawear.protocol.ClimateKeeperMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -150,5 +151,23 @@ class VehicleDataMapperTest {
     @Test fun unsupportedModelsLeaveTheProfileAlone() {
         val json = fixture("vehicle_data_config.json").replace("\"modely\"", "\"models\"")
         assertEquals(null, VehicleDataMapper.map(json, nowMs = 0).carConfig)
+    }
+
+    @Test fun summerClimateFieldsAndOutsideTempMapFromFleetClimateState() {
+        val json = fixture("vehicle_data_online.json").replace(
+            "\"driver_temp_setting\":21.5",
+            "\"driver_temp_setting\":21.5,\"outside_temp\":26.5,\"seat_fan_front_left\":2,\"seat_fan_front_right\":1," +
+                "\"cabin_overheat_protection\":\"No A/C\",\"allow_cabin_overheat_protection\":true," +
+                "\"supports_fan_only_cabin_overheat_protection\":true",
+        )
+        val s = VehicleDataMapper.map(json, nowMs = 0)
+        assertEquals(26.5f, s.outsideTempC)
+        assertEquals(2, s.seatCoolerLeft)
+        assertEquals(1, s.seatCoolerRight)
+        assertEquals(true, s.seatCoolersSupported)
+        assertEquals(CabinOverheatMode.FAN_ONLY, s.cabinOverheatProtection)
+        assertEquals(true, s.cabinOverheatSupported)
+        assertEquals(true, s.cabinOverheatFanOnlySupported)
+        assertEquals(false, VehicleDataMapper.map(fixture("vehicle_data_online.json"), nowMs = 0).seatCoolersSupported)
     }
 }

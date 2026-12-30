@@ -3,6 +3,7 @@ package dev.giack.teslawear.data
 import dev.giack.teslawear.core.Channel
 import dev.giack.teslawear.core.ConnectionStatus
 import dev.giack.teslawear.core.Snapshot
+import dev.giack.teslawear.protocol.CabinOverheatMode
 import dev.giack.teslawear.protocol.ClimateKeeperMode
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -24,6 +25,7 @@ object SnapshotCodec {
         s.locked?.let { put("locked", JsonPrimitive(it)) }
         s.climateOn?.let { put("climate", JsonPrimitive(it)) }
         s.insideTempC?.let { put("inside", JsonPrimitive(it)) }
+        s.outsideTempC?.let { put("outside", JsonPrimitive(it)) }
         s.setTempC?.let { put("set", JsonPrimitive(it)) }
         s.maxDefrostOn?.let { put("defrost", JsonPrimitive(it)) }
         s.steeringWheelHeater?.let { put("wheel", JsonPrimitive(it)) }
@@ -34,6 +36,12 @@ object SnapshotCodec {
         s.autoSeatClimateRight?.let { put("autoR", JsonPrimitive(it)) }
         s.seatHeatersSupported?.let { put("seatsOk", JsonPrimitive(it)) }
         s.autoSeatClimateSupported?.let { put("autoOk", JsonPrimitive(it)) }
+        s.seatCoolerLeft?.let { put("coolL", JsonPrimitive(it)) }
+        s.seatCoolerRight?.let { put("coolR", JsonPrimitive(it)) }
+        s.seatCoolersSupported?.let { put("coolOk", JsonPrimitive(it)) }
+        s.cabinOverheatProtection?.let { put("cop", JsonPrimitive(it.name)) }
+        s.cabinOverheatSupported?.let { put("copOk", JsonPrimitive(it)) }
+        s.cabinOverheatFanOnlySupported?.let { put("copFanOk", JsonPrimitive(it)) }
         s.climateKeeper?.let { put("keeper", JsonPrimitive(it.name)) }
         s.chargePortOpen?.let { put("port", JsonPrimitive(it)) }
         s.charging?.let { put("charging", JsonPrimitive(it)) }
@@ -60,12 +68,19 @@ object SnapshotCodec {
         val o = Json.parseToJsonElement(text).jsonObject
         Snapshot(
             batteryPct = o.int("battery"), rangeKm = o.int("range"), locked = o.bool("locked"),
-            climateOn = o.bool("climate"), insideTempC = o.float("inside"), setTempC = o.float("set"),
+            climateOn = o.bool("climate"), insideTempC = o.float("inside"), outsideTempC = o.float("outside"), setTempC = o.float("set"),
             maxDefrostOn = o.bool("defrost"),
             steeringWheelHeater = o.bool("wheel"), steeringWheelHeaterSupported = o.bool("wheelOk"),
             seatHeaterLeft = o.int("seatL"), seatHeaterRight = o.int("seatR"),
             autoSeatClimateLeft = o.bool("autoL"), autoSeatClimateRight = o.bool("autoR"),
             seatHeatersSupported = o.bool("seatsOk"), autoSeatClimateSupported = o.bool("autoOk"),
+            seatCoolerLeft = o.int("coolL"), seatCoolerRight = o.int("coolR"),
+            seatCoolersSupported = o.bool("coolOk"),
+            cabinOverheatProtection = o["cop"]?.jsonPrimitive?.content?.let { name ->
+                CabinOverheatMode.entries.find { it.name == name }
+            },
+            cabinOverheatSupported = o.bool("copOk"),
+            cabinOverheatFanOnlySupported = o.bool("copFanOk"),
             climateKeeper = o["keeper"]?.jsonPrimitive?.content?.let { name ->
                 ClimateKeeperMode.entries.find { it.name == name }
             },

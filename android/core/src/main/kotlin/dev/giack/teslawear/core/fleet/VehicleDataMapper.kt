@@ -5,6 +5,7 @@ import dev.giack.teslawear.core.ConnectionStatus
 import dev.giack.teslawear.core.Snapshot
 import dev.giack.teslawear.core.chargeDoneAt
 import dev.giack.teslawear.core.setup.CarModel
+import dev.giack.teslawear.protocol.CabinOverheatMode
 import dev.giack.teslawear.protocol.ClimateKeeperMode
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -36,6 +37,7 @@ object VehicleDataMapper {
             locked = vehicle?.bool("locked"),
             climateOn = climate?.bool("is_climate_on"),
             insideTempC = climate?.double("inside_temp")?.toFloat(),
+            outsideTempC = climate?.double("outside_temp")?.toFloat(),
             setTempC = climate?.double("driver_temp_setting")?.toFloat(),
             maxDefrostOn = climate?.let(::maxDefrostOn),
             steeringWheelHeater = climate?.bool("steering_wheel_heater"),
@@ -54,6 +56,21 @@ object VehicleDataMapper {
                 climate.containsKey("auto_seat_climate_left") || climate.containsKey("auto_seat_climate_right") -> true
                 else -> false
             },
+            seatCoolerLeft = climate?.int("seat_fan_front_left"),
+            seatCoolerRight = climate?.int("seat_fan_front_right"),
+            seatCoolersSupported = when {
+                climate == null -> null
+                climate.containsKey("seat_fan_front_left") || climate.containsKey("seat_fan_front_right") -> true
+                else -> false
+            },
+            cabinOverheatProtection = climate?.let(::cabinOverheat),
+            cabinOverheatSupported = when {
+                climate == null -> null
+                climate.bool("allow_cabin_overheat_protection") != null -> climate.bool("allow_cabin_overheat_protection")
+                climate.containsKey("cabin_overheat_protection") -> true
+                else -> null
+            },
+            cabinOverheatFanOnlySupported = climate?.bool("supports_fan_only_cabin_overheat_protection"),
             climateKeeper = climate?.let(::climateKeeper),
             chargePortOpen = charge?.bool("charge_port_door_open"),
             charging = charging,
@@ -112,6 +129,26 @@ object VehicleDataMapper {
             return mode.equals("Max", ignoreCase = true) || mode == "2"
         }
         return climate.bool("is_front_defroster_on")
+    }
+
+    private fun cabinOverheat(climate: JsonObject): CabinOverheatMode? {
+        climate.int("cabin_overheat_protection")?.let { mode ->
+            return when (mode) {
+                0 -> CabinOverheatMode.OFF
+                1 -> CabinOverheatMode.ON
+                2 -> CabinOverheatMode.FAN_ONLY
+                else -> null
+            }
+        }
+        climate.string("cabin_overheat_protection")?.lowercase()?.let { mode ->
+            return when (mode) {
+                "off" -> CabinOverheatMode.OFF
+                "on" -> CabinOverheatMode.ON
+                "no a/c", "fanonly", "fan_only", "fan" -> CabinOverheatMode.FAN_ONLY
+                else -> null
+            }
+        }
+        return null
     }
 
     private fun climateKeeper(climate: JsonObject): ClimateKeeperMode? {

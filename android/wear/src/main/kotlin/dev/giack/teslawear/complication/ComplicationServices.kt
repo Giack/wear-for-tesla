@@ -70,7 +70,6 @@ internal fun renderStatus(
         ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(text(shown), description)
             .setMonochromaticImage(image)
             .setTapAction(tap)
-            .apply { if (name != null) setTitle(text(name)) }
             .build()
         ComplicationType.MONOCHROMATIC_IMAGE -> MonochromaticImageComplicationData.Builder(image, description)
             .setTapAction(tap)
@@ -110,15 +109,74 @@ private fun preview(
 )
 
 /**
+ * Renders the car-battery complication. Single-car setups show icon + percentage only so compact
+ * watch-face slots never hide the percentage behind a title. When multiple cars are stored and the
+ * active car has a name, compact slots replace the car icon with the name (still two elements),
+ * while the long slot shows all three.
+ */
+internal fun renderBattery(
+    context: Context,
+    type: ComplicationType,
+    s: Snapshot?,
+    carName: String? = null,
+    multipleCars: Boolean = false,
+): ComplicationData? {
+    val c = batteryContent(s, carName = carName, multipleCars = multipleCars)
+    val tap = pendingTap(context, complicationTap(ComplicationSlot.BATTERY), 0)
+    val longLine = c.longText.resolve(context.resources)
+    val baseDescription = context.getString(R.string.complication_battery_description, c.text)
+    val spokenName = carName?.trim()?.takeIf { it.isNotEmpty() }
+    val description = text(
+        if (spokenName == null) baseDescription
+        else context.getString(R.string.complication_named, spokenName, baseDescription),
+    )
+    val title = c.title?.let { text(it.resolve(context.resources)) }
+    // Car glyph tells it apart from the watch's own battery complication when no car name is shown.
+    val image = icon(context, R.drawable.ic_car)
+    return when (type) {
+        ComplicationType.RANGED_VALUE -> RangedValueComplicationData.Builder(c.value, 0f, 100f, description)
+            .setText(text(c.text))
+            .apply {
+                if (title != null) setTitle(title)
+                if (c.showCompactIcon) setMonochromaticImage(image)
+            }
+            .setTapAction(tap)
+            .build()
+        ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(text(c.text), description)
+            .apply {
+                if (title != null) setTitle(title)
+                if (c.showCompactIcon) setMonochromaticImage(image)
+            }
+            .setTapAction(tap)
+            .build()
+        ComplicationType.LONG_TEXT -> LongTextComplicationData.Builder(text(longLine), description)
+            .apply { if (title != null) setTitle(title) }
+            .setMonochromaticImage(image)
+            .setTapAction(tap)
+            .build()
+        else -> null
+    }
+}
+
+/**
  * Battery: a 0–100 ring with the percentage, and the same percentage in short and long slots.
  * Push-updated only. Showing it never wakes the car.
  */
 class BatteryComplicationService : SuspendingComplicationDataSourceService() {
-    override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? =
-        build(request.complicationType, readComplicationSnapshot(applicationContext.graph.snapshots), activeCarName())
+    override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? {
+        val state = applicationContext.graph.setup.state
+        return renderBattery(
+            this,
+            request.complicationType,
+            readComplicationSnapshot(applicationContext.graph.snapshots),
+            state.activeName.takeIf { it.isNotBlank() },
+            state.hasMultipleCars,
+        )
+    }
 
     override fun getPreviewData(type: ComplicationType): ComplicationData? =
-        build(
+        renderBattery(
+            this,
             type,
             Snapshot(
                 batteryPct = 78,
@@ -126,35 +184,6 @@ class BatteryComplicationService : SuspendingComplicationDataSourceService() {
                 channel = Channel.BLE,
             ),
         )
-
-    private fun build(type: ComplicationType, s: Snapshot?, carName: String? = null): ComplicationData? {
-        val c = batteryContent(s, carName = carName)
-        val tap = pendingTap(this, complicationTap(ComplicationSlot.BATTERY), 0)
-        val longLine = c.longText.resolve(resources)
-        val description = text(getString(R.string.complication_battery_description, c.text))
-        // Car glyph tells it apart from the watch's own battery complication.
-        val image = icon(this, R.drawable.ic_car)
-        val name = carName?.takeIf { it.isNotBlank() }
-        return when (type) {
-            ComplicationType.RANGED_VALUE -> RangedValueComplicationData.Builder(c.value, 0f, 100f, description)
-                .setText(text(c.text))
-                .apply { name?.let { setTitle(text(it)) } }
-                .setMonochromaticImage(image)
-                .setTapAction(tap)
-                .build()
-            ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(text(c.text), description)
-                .setMonochromaticImage(image)
-                .apply { name?.let { setTitle(text(it)) } }
-                .setTapAction(tap)
-                .build()
-            ComplicationType.LONG_TEXT -> LongTextComplicationData.Builder(text(longLine), description)
-                .apply { name?.let { setTitle(text(it)) } }
-                .setMonochromaticImage(image)
-                .setTapAction(tap)
-                .build()
-            else -> null
-        }
-    }
 }
 
 /** Climate: cabin temperature when it is on; tap opens the hold-to-confirm toggle. */
