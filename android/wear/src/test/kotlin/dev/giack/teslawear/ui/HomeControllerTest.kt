@@ -499,6 +499,43 @@ class HomeControllerTest {
         assertEquals(listOf<VehicleCommand>(VehicleCommand.MaxDefrost(false)), rec.sent)
     }
 
+    @Test fun seatCoolerAndOverheatWaitForTheHoldAndSeasonOverrideNeverSends() = runTest {
+        val rec = Rec()
+        val stored = snap.copy(
+            outsideTempC = 25.0f,
+            seatCoolerLeft = 0,
+            seatCoolersSupported = true,
+            cabinOverheatProtection = dev.giack.teslawear.protocol.CabinOverheatMode.OFF,
+            cabinOverheatSupported = true,
+        )
+        val c = controller(rec, stored = stored)
+        c.open()
+        c.selectClimateSeason(dev.giack.teslawear.core.ClimateSeason.COLD)
+        assertEquals(dev.giack.teslawear.core.ClimateSeason.COLD, c.ui.value.climateSeasonOverride)
+        c.selectClimateSeason(null)
+        assertEquals(null, c.ui.value.climateSeasonOverride)
+
+        c.cycleSeatCooler(left = true)
+        c.cycleSeatCooler(left = true)
+        c.selectOverheat(dev.giack.teslawear.protocol.CabinOverheatMode.FAN_ONLY)
+        runCurrent()
+        assertTrue(rec.sent.isEmpty())
+        assertEquals(dev.giack.teslawear.core.SeatCoolChoice.MED, c.ui.value.pendingCoolLeft)
+        assertEquals(dev.giack.teslawear.protocol.CabinOverheatMode.FAN_ONLY, c.ui.value.pendingOverheat)
+
+        c.confirmSeatCooler(left = true)
+        c.confirmOverheat()
+        assertEquals(
+            listOf<VehicleCommand>(
+                VehicleCommand.SetSeatCooler(left = true, level = 2),
+                VehicleCommand.SetCabinOverheatProtection(dev.giack.teslawear.protocol.CabinOverheatMode.FAN_ONLY),
+            ),
+            rec.sent,
+        )
+        assertEquals(null, c.ui.value.pendingCoolLeft)
+        assertEquals(null, c.ui.value.pendingOverheat)
+    }
+
     @Test fun pendingChargeDraftsClearWhenChargingStops() = runTest {
         var current = snap.copy(charging = true, chargeLimitPct = 80, chargingAmps = 16, chargingAmpsMax = 32)
         val c = HomeController(

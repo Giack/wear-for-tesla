@@ -1,5 +1,6 @@
 package dev.giack.teslawear.core
 
+import dev.giack.teslawear.protocol.CabinOverheatMode
 import dev.giack.teslawear.protocol.ClimateKeeperMode
 import dev.giack.teslawear.protocol.VehicleCommand
 import kotlin.test.Test
@@ -40,6 +41,14 @@ class SnapshotAfterCommandTest {
             ClimateKeeperMode.CAMP,
             base.afterCommand(VehicleCommand.SetClimateKeeper(ClimateKeeperMode.CAMP), 5, Channel.BLE).climateKeeper,
         )
+        val cooler = base.copy(autoSeatClimateLeft = true)
+            .afterCommand(VehicleCommand.SetSeatCooler(left = true, level = 2), 5, Channel.BLE)
+        assertEquals(2, cooler.seatCoolerLeft)
+        assertEquals(false, cooler.autoSeatClimateLeft)
+        assertEquals("cool-l:2", cooler.pendingCommand)
+        val cop = base.afterCommand(VehicleCommand.SetCabinOverheatProtection(CabinOverheatMode.FAN_ONLY), 5, Channel.BLE)
+        assertEquals(CabinOverheatMode.FAN_ONLY, cop.cabinOverheatProtection)
+        assertEquals("cop:fan", cop.pendingCommand)
     }
 
     @Test fun aReadMatchesTheChargeSettingItAlreadyShows() {

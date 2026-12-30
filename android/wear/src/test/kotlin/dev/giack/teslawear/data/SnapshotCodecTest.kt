@@ -10,10 +10,13 @@ import org.junit.Test
 class SnapshotCodecTest {
     @Test fun roundTripsAllFields() {
         val s = Snapshot(
-            batteryPct = 78, rangeKm = 312, locked = true, climateOn = false, insideTempC = 19.5f, setTempC = 21.5f,
+            batteryPct = 78, rangeKm = 312, locked = true, climateOn = false, insideTempC = 19.5f, outsideTempC = 26.0f, setTempC = 21.5f,
             maxDefrostOn = true, steeringWheelHeater = false, steeringWheelHeaterSupported = true,
             seatHeaterLeft = 2, seatHeaterRight = 1, autoSeatClimateLeft = false, autoSeatClimateRight = true,
             seatHeatersSupported = true, autoSeatClimateSupported = true,
+            seatCoolerLeft = 2, seatCoolerRight = 1, seatCoolersSupported = true,
+            cabinOverheatProtection = dev.giack.teslawear.protocol.CabinOverheatMode.FAN_ONLY,
+            cabinOverheatSupported = true, cabinOverheatFanOnlySupported = true,
             climateKeeper = dev.giack.teslawear.protocol.ClimateKeeperMode.KEEP,
             chargePortOpen = false, charging = true, chargeLimitPct = 80, chargeDoneAtMs = 1_792_240_000_000L,
             chargingAmps = 16, chargingAmpsMax = 32, sentryOn = true, windowsOpen = false, trunkOpen = true, frunkOpen = true,

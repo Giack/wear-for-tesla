@@ -121,6 +121,44 @@ sealed interface VehicleCommand {
         }
     }
 
+    /**
+     * Front seat ventilation level. [level] is 0 (off) through 3 (high).
+     * Left is the driver seat on a left-hand-drive car, matching `seat_fan_front_left`.
+     */
+    data class SetSeatCooler(val left: Boolean, val level: Int) : Infotainment() {
+        override fun action(builder: CarServer.VehicleAction.Builder) {
+            val coolerLevel = when (level.coerceIn(0, 3)) {
+                0 -> CarServer.HvacSeatCoolerActions.HvacSeatCoolerLevel_E.HvacSeatCoolerLevel_Off
+                1 -> CarServer.HvacSeatCoolerActions.HvacSeatCoolerLevel_E.HvacSeatCoolerLevel_Low
+                2 -> CarServer.HvacSeatCoolerActions.HvacSeatCoolerLevel_E.HvacSeatCoolerLevel_Med
+                else -> CarServer.HvacSeatCoolerActions.HvacSeatCoolerLevel_E.HvacSeatCoolerLevel_High
+            }
+            val position = if (left) {
+                CarServer.HvacSeatCoolerActions.HvacSeatCoolerPosition_E.HvacSeatCoolerPosition_FrontLeft
+            } else {
+                CarServer.HvacSeatCoolerActions.HvacSeatCoolerPosition_E.HvacSeatCoolerPosition_FrontRight
+            }
+            builder.setHvacSeatCoolerActions(
+                CarServer.HvacSeatCoolerActions.newBuilder().addHvacSeatCoolerAction(
+                    CarServer.HvacSeatCoolerActions.HvacSeatCoolerAction.newBuilder()
+                        .setSeatCoolerLevel(coolerLevel)
+                        .setSeatPosition(position),
+                ),
+            )
+        }
+    }
+
+    /** Cabin Overheat Protection: Off, Fan only, or On (A/C). */
+    data class SetCabinOverheatProtection(val mode: CabinOverheatMode) : Infotainment() {
+        override fun action(builder: CarServer.VehicleAction.Builder) {
+            builder.setSetCabinOverheatProtectionAction(
+                CarServer.SetCabinOverheatProtectionAction.newBuilder()
+                    .setOn(mode.on)
+                    .setFanOnly(mode.fanOnly),
+            )
+        }
+    }
+
     /** Climate Keeper: Off, Keep, Dog, or Camp. Modes are mutually exclusive on the car. */
     data class SetClimateKeeper(val mode: ClimateKeeperMode) : Infotainment() {
         override fun action(builder: CarServer.VehicleAction.Builder) {
@@ -240,6 +278,13 @@ sealed interface VehicleCommand {
 
     /** VCSEC closure move on the front driver door. A driver-role BLE key cannot authorize it. */
     data object UnlatchDriverDoor : Closure({ frontDriverDoor = Vcsec.ClosureMoveType_E.CLOSURE_MOVE_TYPE_OPEN })
+}
+
+/** Cabin Overheat Protection modes carried by `SetCabinOverheatProtectionAction`. */
+enum class CabinOverheatMode(val on: Boolean, val fanOnly: Boolean) {
+    OFF(on = false, fanOnly = false),
+    FAN_ONLY(on = true, fanOnly = true),
+    ON(on = true, fanOnly = false),
 }
 
 /** Climate Keeper modes the car accepts. Keep is the proto's `On`; Camp is sent as Camp. */

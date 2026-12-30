@@ -7,6 +7,7 @@ import dev.giack.teslawear.core.fleet.VehicleAsleepException
 import dev.giack.teslawear.protocol.BleKeyRole
 import dev.giack.teslawear.protocol.CommandResult
 import dev.giack.teslawear.protocol.TransportUnavailableException
+import dev.giack.teslawear.protocol.CabinOverheatMode
 import dev.giack.teslawear.protocol.ClimateKeeperMode
 import dev.giack.teslawear.protocol.VehicleCommand
 import kotlinx.coroutines.test.runTest
@@ -41,7 +42,9 @@ class CommandRouterTest {
             VehicleCommand.MaxDefrost(true),
             VehicleCommand.SteeringWheelHeater(true),
             VehicleCommand.SetSeatHeater(left = true, level = 2),
+            VehicleCommand.SetSeatCooler(left = false, level = 1),
             VehicleCommand.SetAutoSeatClimate(left = false, on = true),
+            VehicleCommand.SetCabinOverheatProtection(CabinOverheatMode.FAN_ONLY),
             VehicleCommand.SetClimateKeeper(ClimateKeeperMode.DOG),
         )
         commands.forEach { assertEquals(RouteOutcome.Done(CommandResult.Ok, Channel.BLE), router.execute(it)) }

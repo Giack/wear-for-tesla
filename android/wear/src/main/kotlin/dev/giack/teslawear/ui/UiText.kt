@@ -14,6 +14,7 @@ import dev.giack.teslawear.core.QuickAction
 import dev.giack.teslawear.core.RouteOutcome
 import dev.giack.teslawear.core.car.Paint
 import dev.giack.teslawear.core.setup.CarModel
+import dev.giack.teslawear.protocol.CabinOverheatMode
 import dev.giack.teslawear.protocol.ClimateKeeperMode
 import dev.giack.teslawear.protocol.CommandResult
 import dev.giack.teslawear.protocol.VehicleCommand
@@ -111,6 +112,11 @@ fun commandText(command: VehicleCommand): UiText = when (command) {
     is VehicleCommand.SetAutoSeatClimate -> text(
         if (command.left) R.string.command_seat_left_auto else R.string.command_seat_right_auto,
     )
+    is VehicleCommand.SetSeatCooler -> text(
+        if (command.left) R.string.command_seat_cool_left else R.string.command_seat_cool_right,
+        seatLevelText(command.level),
+    )
+    is VehicleCommand.SetCabinOverheatProtection -> text(overheatCommand(command.mode))
     is VehicleCommand.SetClimateKeeper -> text(keeperCommand(command.mode))
 }
 
@@ -122,6 +128,20 @@ private fun seatLevelText(level: Int): UiText = text(
         else -> R.string.climate_seat_off
     },
 )
+
+@StringRes
+fun overheatCommand(mode: CabinOverheatMode): Int = when (mode) {
+    CabinOverheatMode.OFF -> R.string.command_overheat_off
+    CabinOverheatMode.FAN_ONLY -> R.string.command_overheat_fan
+    CabinOverheatMode.ON -> R.string.command_overheat_on
+}
+
+@StringRes
+fun overheatLabel(mode: CabinOverheatMode): Int = when (mode) {
+    CabinOverheatMode.OFF -> R.string.climate_overheat_off
+    CabinOverheatMode.FAN_ONLY -> R.string.climate_overheat_fan
+    CabinOverheatMode.ON -> R.string.climate_overheat_ac
+}
 
 @StringRes
 fun keeperCommand(mode: ClimateKeeperMode): Int = when (mode) {

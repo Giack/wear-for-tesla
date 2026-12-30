@@ -150,6 +150,33 @@ class VehicleCommandTest {
         )
     }
 
+    @Test fun summerClimateCommandsEncodeSeatCoolerAndOverheatActions() {
+        val coolLeftHigh = action(VehicleCommand.SetSeatCooler(left = true, level = 3)).hvacSeatCoolerActions
+        assertEquals(Domain.INFOTAINMENT, VehicleCommand.SetSeatCooler(left = true, level = 3).domain)
+        assertEquals(1, coolLeftHigh.hvacSeatCoolerActionCount)
+        assertEquals(
+            CarServer.HvacSeatCoolerActions.HvacSeatCoolerLevel_E.HvacSeatCoolerLevel_High,
+            coolLeftHigh.getHvacSeatCoolerAction(0).seatCoolerLevel,
+        )
+        assertEquals(
+            CarServer.HvacSeatCoolerActions.HvacSeatCoolerPosition_E.HvacSeatCoolerPosition_FrontLeft,
+            coolLeftHigh.getHvacSeatCoolerAction(0).seatPosition,
+        )
+        val coolRightOff = action(VehicleCommand.SetSeatCooler(left = false, level = 0)).hvacSeatCoolerActions.getHvacSeatCoolerAction(0)
+        assertEquals(CarServer.HvacSeatCoolerActions.HvacSeatCoolerLevel_E.HvacSeatCoolerLevel_Off, coolRightOff.seatCoolerLevel)
+        assertEquals(CarServer.HvacSeatCoolerActions.HvacSeatCoolerPosition_E.HvacSeatCoolerPosition_FrontRight, coolRightOff.seatPosition)
+
+        val off = action(VehicleCommand.SetCabinOverheatProtection(CabinOverheatMode.OFF)).setCabinOverheatProtectionAction
+        assertEquals(false, off.on)
+        assertEquals(false, off.fanOnly)
+        val fan = action(VehicleCommand.SetCabinOverheatProtection(CabinOverheatMode.FAN_ONLY)).setCabinOverheatProtectionAction
+        assertEquals(true, fan.on)
+        assertEquals(true, fan.fanOnly)
+        val on = action(VehicleCommand.SetCabinOverheatProtection(CabinOverheatMode.ON)).setCabinOverheatProtectionAction
+        assertEquals(true, on.on)
+        assertEquals(false, on.fanOnly)
+    }
+
     @Test fun readsRequestStatusAndData() {
         assertEquals(Vcsec.InformationRequestType.INFORMATION_REQUEST_TYPE_GET_STATUS,
             Vcsec.UnsignedMessage.parseFrom(VehicleReads.vcsecStatusRequest()).informationRequest.informationRequestType)

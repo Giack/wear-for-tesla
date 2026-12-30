@@ -180,4 +180,26 @@ class StatusMappingTest {
             BleStatusMapper.fromCarServer(response, 0)!!.climateKeeper,
         )
     }
+
+    @Test fun summerClimateAndOutsideTempMapFromClimateState() {
+        val climate = Vehicle.ClimateState.newBuilder()
+            .setOutsideTempCelsius(27.5f)
+            .setSeatFanFrontLeft(2)
+            .setSeatFanFrontRight(0)
+            .setAllowCabinOverheatProtection(true)
+            .setSupportsFanOnlyCabinOverheatProtection(true)
+            .setCabinOverheatProtection(Vehicle.ClimateState.CabinOverheatProtection_E.CabinOverheatProtectionFanOnly)
+            .build()
+        val response = CarServer.Response.newBuilder()
+            .setVehicleData(Vehicle.VehicleData.newBuilder().setClimateState(climate))
+            .build()
+        val s = BleStatusMapper.fromCarServer(response, 0)!!
+        assertEquals(27.5f, s.outsideTempC)
+        assertEquals(2, s.seatCoolerLeft)
+        assertEquals(0, s.seatCoolerRight)
+        assertEquals(true, s.seatCoolersSupported)
+        assertEquals(dev.giack.teslawear.protocol.CabinOverheatMode.FAN_ONLY, s.cabinOverheatProtection)
+        assertEquals(true, s.cabinOverheatSupported)
+        assertEquals(true, s.cabinOverheatFanOnlySupported)
+    }
 }
