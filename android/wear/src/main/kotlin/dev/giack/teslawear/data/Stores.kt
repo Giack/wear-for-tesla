@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import dev.giack.teslawear.core.ConfirmationModeStore
+import dev.giack.teslawear.core.ConfirmationSettings
 import dev.giack.teslawear.core.QuickAction
 import dev.giack.teslawear.core.Snapshot
 import dev.giack.teslawear.core.SnapshotRepository
@@ -241,5 +243,24 @@ class PrefsTileCommandStore(context: Context) : TileCommandStore {
 
     private companion object {
         const val KEY = "commands"
+    }
+}
+
+/**
+ * Per-command Hold / Single tap. Absent until the user changes a command, so an upgrade keeps
+ * Hold everywhere. Unlock and the driver door are refused by [ConfirmationSettings], not here.
+ */
+class PrefsConfirmationModeStore(context: Context) : ConfirmationModeStore {
+    private val prefs = context.getSharedPreferences("confirmation_modes", Context.MODE_PRIVATE)
+
+    override fun load(): ConfirmationSettings =
+        ConfirmationSettings.migrate(if (!prefs.contains(KEY)) null else prefs.getString(KEY, ""))
+
+    override fun save(settings: ConfirmationSettings) {
+        prefs.edit().putString(KEY, settings.encode()).commit()
+    }
+
+    private companion object {
+        const val KEY = "modes"
     }
 }

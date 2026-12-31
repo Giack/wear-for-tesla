@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -113,5 +114,53 @@ fun HoldToConfirmButton(
             painter = painterResource(icon), contentDescription = null, modifier = Modifier.size(size * 0.48f),
             colorFilter = if (enabled) null else ColorFilter.tint(TeslaColors.Muted),
         )
+    }
+}
+
+/** Same disc as [HoldToConfirmButton], but a tap sends the command. Used only when the setting allows it. */
+@Composable
+fun TapCommandButton(
+    @DrawableRes icon: Int,
+    label: String,
+    active: Boolean,
+    size: Dp = 46.dp,
+    enabled: Boolean = true,
+    onTap: () -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    val description = androidx.compose.ui.res.stringResource(dev.giack.teslawear.R.string.tap_to_send_description, label)
+    Box(
+        modifier = Modifier
+            .size(size)
+            .semantics { contentDescription = description }
+            .clickable(enabled = enabled) {
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                onTap()
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(size).background(if (active) TeslaColors.Accent else TeslaColors.Chip, CircleShape))
+        Image(
+            painter = painterResource(icon), contentDescription = null, modifier = Modifier.size(size * 0.48f),
+            colorFilter = if (enabled) null else ColorFilter.tint(TeslaColors.Muted),
+        )
+    }
+}
+
+/** Hold, unless [hold] is false and the resolved command is allowed to fire on a tap. */
+@Composable
+fun CommandActionButton(
+    @DrawableRes icon: Int,
+    label: String,
+    active: Boolean,
+    hold: Boolean,
+    size: Dp = 46.dp,
+    enabled: Boolean = true,
+    onConfirmed: () -> Unit,
+) {
+    if (hold) {
+        HoldToConfirmButton(icon, label, active, size, enabled, onConfirmed = onConfirmed)
+    } else {
+        TapCommandButton(icon, label, active, size, enabled, onTap = onConfirmed)
     }
 }

@@ -13,7 +13,7 @@ Thanks for helping. This is a small spare-time project that controls real cars, 
 These come from the project's design decisions (see `design/adr/`) and are not open to negotiation in a pull request:
 
 - **Tesla-owned material** of any kind: logos, official renders, 3D models or other assets extracted from Tesla's apps, configurator image URLs ([ADR-0002](design/adr/0002-tesla-material-only-in-personal-build.md)). Car illustrations must be the project's own work, with their source and licence in the repository.
-- **Weaker command safety:** Tile, complication and Home commands need hold to confirm and show the exact action and the age of the known state; an unknown outcome is never retried automatically. Spoken or deep-linked unlock, frunk and trunk still need that hold. Other spoken commands may run after recognition, as documented in [Voice commands](docs/voice.md).
+- **Weaker command safety:** Tile, complication and Home commands default to hold to confirm and show the exact action and the age of the known state; an unknown outcome is never retried automatically. Single tap is opt-in per command, and unlock and the driver door never offer it. Spoken unlock, frunk and trunk still need that hold. Other spoken commands may run after recognition, as documented in [Voice commands](docs/voice.md). See [Settings and command safety](docs/settings.md).
 - **Waking the car or spending the Fleet API budget behind the user's back:** reads never wake the car; the only background activity is the documented twice-an-hour check ([budget page](docs/budget.md)).
 - **Sending anything to the project or to third parties:** no analytics, crash reporting or servers of our own. The app talks only to the car and, in Fleet mode, to Tesla ([PRIVACY.md](PRIVACY.md)).
 
@@ -30,7 +30,7 @@ The APK lands in `android/wear/build/outputs/apk/public/release/`. To try it on 
 
 ## Screenshot tests
 
-Home, the car list, the Tile, winter climate controls, the voice screen, and the complications (battery, lock, closures, connection) are rendered on the JVM with [Roborazzi](https://github.com/takahirom/roborazzi) and Robolectric, on a small round screen (192dp) and a large round screen (227dp), in English and Italian. No emulator and no watch. The pictures use made-up car data and the project's own drawings (the vector car, never a Tesla logo or render).
+Home, the car list, the Tile, winter climate controls, the voice screen, command confirmation settings, and the complications (battery, lock, closures, connection) are rendered on the JVM with [Roborazzi](https://github.com/takahirom/roborazzi) and Robolectric, on a small round screen (192dp) and a large round screen (227dp), in English and Italian. No emulator and no watch. The pictures use made-up car data and the project's own drawings (the vector car, never a Tesla logo or render).
 
 ```sh
 cd android

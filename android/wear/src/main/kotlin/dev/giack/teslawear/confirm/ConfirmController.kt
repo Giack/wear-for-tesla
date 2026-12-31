@@ -67,6 +67,8 @@ class ConfirmController(
     private val _ui = MutableStateFlow(ConfirmUi(null, null, Phase.RESOLVING, null))
     val ui: StateFlow<ConfirmUi> = _ui
     private var command: VehicleCommand? = null
+    /** The command [resolve] chose. Used to decide Hold vs Single tap after the state is known. */
+    val resolved: VehicleCommand? get() = command
 
     suspend fun resolve() {
         val current = try {

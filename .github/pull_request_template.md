@@ -12,7 +12,7 @@
 
 - [ ] No Tesla-owned material (logos, renders, 3D models, assets extracted from Tesla's apps)
 - [ ] No personal data in code, tests, screenshots or logs (VIN, keys, tokens, locations)
-- [ ] Commands still need hold to confirm, and nothing new wakes the car or calls the Fleet API in the background
+- [ ] Commands still default to hold to confirm, unlock never becomes a single tap, and nothing new wakes the car or calls the Fleet API in the background
 - [ ] User-visible text in English and Italian (`values/` and `values-it/`)
 - [ ] Docs in `docs/` updated if behaviour changed
 

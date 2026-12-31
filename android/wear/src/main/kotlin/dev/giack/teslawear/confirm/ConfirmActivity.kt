@@ -49,6 +49,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.wear.compose.material3.Text
 import dev.giack.teslawear.R
 import dev.giack.teslawear.core.ArmResult
+import dev.giack.teslawear.core.CommandSurface
+import dev.giack.teslawear.core.ConfirmationMode
+import dev.giack.teslawear.core.ConfirmationRouting
 import dev.giack.teslawear.core.QuickAction
 import dev.giack.teslawear.core.SpokenCommand
 import dev.giack.teslawear.core.RefreshTrigger
@@ -72,6 +75,8 @@ class ConfirmViewModel(
     app: Application,
     action: QuickAction,
     explicit: VehicleCommand? = null,
+    private val armMode: Boolean = false,
+    private val fromVoice: Boolean = false,
 ) : AndroidViewModel(app) {
     private val graph = app.graph
     val controller = ConfirmController(
@@ -95,7 +100,26 @@ class ConfirmViewModel(
     /** The screen showing the system dialogs while arming; set by the activity. */
     var host: NearbyHost? = null
 
-    init { viewModelScope.launch { controller.resolve() } }
+    init {
+        viewModelScope.launch {
+            controller.resolve()
+            if (armMode) return@launch
+            val command = controller.resolved ?: return@launch
+            val settings = graph.confirmation.current()
+            val mode = when {
+                fromVoice && explicit != null -> {
+                    val spoken = SpokenCommand.entries.firstOrNull { it.vehicleCommand == explicit }
+                    if (spoken != null) ConfirmationRouting.forSpoken(spoken, settings) else ConfirmationMode.HOLD
+                }
+                explicit != null -> {
+                    val spoken = SpokenCommand.entries.firstOrNull { it.vehicleCommand == explicit }
+                    if (spoken != null) ConfirmationRouting.forDeepLink(spoken, settings) else ConfirmationMode.HOLD
+                }
+                else -> ConfirmationRouting.forQuickAction(CommandSurface.TILE, action, command, settings)
+            }
+            if (mode == ConfirmationMode.SINGLE_TAP) controller.confirm()
+        }
+    }
 
     fun confirm() { viewModelScope.launch { controller.confirm() } }
 
@@ -130,9 +154,10 @@ class ConfirmActivity : ComponentActivity() {
         if (action == null) { finish(); return }
         // Arm mode (from Home's "When nearby" row): only the arm hold, never an immediate send.
         val armMode = intent.getBooleanExtra(EXTRA_ARM, false)
+        val fromVoice = intent.getBooleanExtra(EXTRA_VOICE, false)
         setContent {
             TeslaTheme {
-                val vm: ConfirmViewModel = viewModel(factory = viewModelFactory { initializer { ConfirmViewModel(application, action, explicit) } })
+                val vm: ConfirmViewModel = viewModel(factory = viewModelFactory { initializer { ConfirmViewModel(application, action, explicit, armMode, fromVoice) } })
                 vm.host = host
                 val ui by vm.controller.ui.collectAsState()
                 val haptics = LocalHapticFeedback.current
@@ -160,16 +185,18 @@ class ConfirmActivity : ComponentActivity() {
         const val EXTRA_ACTION = "action"
         const val EXTRA_ARM = "arm"
         const val EXTRA_COMMAND = "command"
+        const val EXTRA_VOICE = "voice"
 
         fun intent(ctx: Context, action: QuickAction, arm: Boolean = false): Intent =
             Intent(ctx, ConfirmActivity::class.java).putExtra(EXTRA_ACTION, action.name).putExtra(EXTRA_ARM, arm)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
 
         /** Explicit command from voice or a deep link: never resolved as a toggle. */
-        fun intentForCommand(ctx: Context, command: SpokenCommand): Intent =
+        fun intentForCommand(ctx: Context, command: SpokenCommand, fromVoice: Boolean = false): Intent =
             Intent(ctx, ConfirmActivity::class.java)
                 .putExtra(EXTRA_COMMAND, command.linkId)
                 .putExtra(EXTRA_ACTION, quickActionFor(command).name)
+                .putExtra(EXTRA_VOICE, fromVoice)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
     }
 }

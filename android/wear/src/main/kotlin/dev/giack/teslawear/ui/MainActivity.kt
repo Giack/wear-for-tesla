@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
                     var showSetup by remember { mutableStateOf(false) }
                     var showAbout by remember { mutableStateOf(false) }
                     var showTile by remember { mutableStateOf(false) }
+                    var showConfirmation by remember { mutableStateOf(false) }
                     var showCars by remember { mutableStateOf(false) }
                     var showFindCar by remember { mutableStateOf(false) }
                     val onboarded = onboardingUi.step == OnboardingStep.DONE
@@ -56,13 +57,14 @@ class MainActivity : ComponentActivity() {
                         wasInSetup = showSetup
                     }
                     BackHandler(enabled = showTile) { showTile = false }
-                    BackHandler(enabled = onboarded && showSetup && !showAbout && !showTile && !showCars) { showSetup = false }
+                    BackHandler(enabled = showConfirmation) { showConfirmation = false }
+                    BackHandler(enabled = onboarded && showSetup && !showAbout && !showTile && !showConfirmation && !showCars) { showSetup = false }
                     BackHandler(enabled = showAbout) { showAbout = false }
                     BackHandler(enabled = showCars || setupUi.needsCarChoice) {
                         if (!setupUi.needsCarChoice) showCars = false
                     }
                     BackHandler(
-                        enabled = showFindCar && !showSetup && !showAbout && !showTile && !showCars && !setupUi.needsCarChoice,
+                        enabled = showFindCar && !showSetup && !showAbout && !showTile && !showConfirmation && !showCars && !setupUi.needsCarChoice,
                     ) { showFindCar = false }
                     when {
                         showCars || setupUi.needsCarChoice -> CarSelectScreen(onSelected = {
@@ -73,6 +75,7 @@ class MainActivity : ComponentActivity() {
                         })
                         !onboarded -> OnboardingScreen(onboarding)
                         showTile -> TileCommandsScreen()
+                        showConfirmation -> ConfirmationSettingsScreen()
                         showAbout -> AboutScreen()
                         // Fleet mode needs the Tesla login before Home can read anything remotely.
                         showSetup || (setupUi.fleet && !setupUi.loggedIn) || homeUi.authRequired || findUi.authRequired -> SetupScreen(
@@ -80,6 +83,7 @@ class MainActivity : ComponentActivity() {
                             onCarRemoved = {
                                 showSetup = false
                                 showTile = false
+                                showConfirmation = false
                                 showCars = false
                                 showFindCar = false
                                 onboarding.reload()
@@ -87,6 +91,7 @@ class MainActivity : ComponentActivity() {
                             onOpenAbout = { showAbout = true },
                             onOpenTile = { showTile = true },
                             onOpenCars = { showCars = true },
+                            onOpenConfirmation = { showConfirmation = true },
                         )
                         showFindCar -> FindCarScreen(findCar)
                         else -> HomeScreen(

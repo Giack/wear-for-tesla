@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Static shortcuts for Wear OS launchers, Bixby Routines and Tasker. Unlock still opens hold-to-confirm. -->
+<!-- Static shortcuts for Wear OS launchers, Bixby Routines and Tasker. Unlock still opens hold-to-confirm. Frunk and trunk follow the per-command confirmation setting. -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:shortcutId="voice"
@@ -33,5 +33,27 @@
             android:action="android.intent.action.VIEW"
             android:targetClass="dev.giack.teslawear.voice.VoiceActivity"
             android:data="wearfortesla://command/unlock" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="frunk"
+        android:enabled="true"
+        android:icon="@drawable/ic_frunk"
+        android:shortcutShortLabel="@string/shortcut_frunk_short"
+        android:shortcutLongLabel="@string/shortcut_frunk_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="dev.giack.teslawear.voice.VoiceActivity"
+            android:data="wearfortesla://command/frunk" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="trunk"
+        android:enabled="true"
+        android:icon="@drawable/ic_trunk"
+        android:shortcutShortLabel="@string/shortcut_trunk_short"
+        android:shortcutLongLabel="@string/shortcut_trunk_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="dev.giack.teslawear.voice.VoiceActivity"
+            android:data="wearfortesla://command/trunk" />
     </shortcut>
 </shortcuts>

@@ -46,6 +46,8 @@ import dev.giack.teslawear.confirm.ConfirmActivity
 import dev.giack.teslawear.core.Channel
 import dev.giack.teslawear.core.CommandFollowUp
 import dev.giack.teslawear.core.CommandLinks
+import dev.giack.teslawear.core.ConfirmationMode
+import dev.giack.teslawear.core.ConfirmationRouting
 import dev.giack.teslawear.core.LinkTarget
 import dev.giack.teslawear.core.RefreshTrigger
 import dev.giack.teslawear.core.RouteOutcome
@@ -183,18 +185,20 @@ class VoiceActivity : ComponentActivity() {
             LinkTarget.Voice, null -> {
                 if (target == null && data != null) vm.unrecognized(data) else launchSpeech(vm)
             }
-            is LinkTarget.Command -> dispatch(vm, target.command)
+            is LinkTarget.Command -> dispatch(vm, target.command, fromVoice = false)
         }
     }
 
     private fun handleSpeech(vm: VoiceViewModel, spoken: String?) {
         val command = spoken?.let { VoiceCommandParser.parse(it) }
-        if (command == null) vm.unrecognized(spoken) else dispatch(vm, command)
+        if (command == null) vm.unrecognized(spoken) else dispatch(vm, command, fromVoice = true)
     }
 
-    private fun dispatch(vm: VoiceViewModel, command: SpokenCommand) {
-        if (command.requiresConfirmation) {
-            startActivity(ConfirmActivity.intentForCommand(this, command))
+    private fun dispatch(vm: VoiceViewModel, command: SpokenCommand, fromVoice: Boolean) {
+        val settings = graph.confirmation.current()
+        val mode = if (fromVoice) ConfirmationRouting.forSpoken(command, settings) else ConfirmationRouting.forDeepLink(command, settings)
+        if (mode == ConfirmationMode.HOLD) {
+            startActivity(ConfirmActivity.intentForCommand(this, command, fromVoice = fromVoice))
             finish()
         } else {
             vm.execute(command)

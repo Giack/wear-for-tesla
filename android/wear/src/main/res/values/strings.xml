@@ -64,6 +64,7 @@
     <string name="command_keeper_camp">Turn camp mode on</string>
     <string name="command_wake">Wake the car</string>
     <string name="hold_to_confirm_description">%1$s, hold to confirm</string>
+    <string name="tap_to_send_description">%1$s, tap to send</string>
 
     <!-- How old the known state is -->
     <string name="age_now">now</string>
@@ -286,6 +287,13 @@
     <!-- Settings -->
     <string name="setup_title">Settings</string>
     <string name="setup_tile">Tile commands</string>
+    <string name="setup_confirmation">Command confirmation</string>
+    <string name="confirm_settings_title">Command confirmation</string>
+    <string name="confirm_settings_hint">Hold is the default. Single tap is optional, and only for the commands listed here.</string>
+    <string name="confirm_settings_hold">Hold to confirm</string>
+    <string name="confirm_settings_tap">Single tap</string>
+    <string name="confirm_settings_row">%1$s · %2$s</string>
+    <string name="confirm_settings_unlock_note">Unlock and the driver door always need a hold.</string>
     <string name="setup_sign_in">Sign in to Tesla</string>
     <string name="setup_signed_in">✓ Signed in to Tesla</string>
     <string name="setup_pair_cloud_key">Pair the cloud key</string>
@@ -411,4 +419,8 @@
     <string name="shortcut_lock_long">Lock the car</string>
     <string name="shortcut_unlock_short">Unlock</string>
     <string name="shortcut_unlock_long">Unlock the car</string>
+    <string name="shortcut_frunk_short">Frunk</string>
+    <string name="shortcut_frunk_long">Open the frunk</string>
+    <string name="shortcut_trunk_short">Trunk</string>
+    <string name="shortcut_trunk_long">Open the trunk</string>
 </resources>

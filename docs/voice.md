@@ -10,7 +10,7 @@ Opening the voice screen, or hearing a phrase it does not know, never wakes the 
 
 **Settings → Tile commands** can put **Voice** on the Tile, in one of the four slots. A tap opens the same speech screen. If the watch has no speech recognizer, the screen says so and sends nothing.
 
-Unlock, open frunk and open trunk still need **hold to confirm**, the same screen as the Tile. A misheard word cannot open the car. Lock, climate, max defrost, the charge port, flash and horn run after recognition, with a check and a short buzz.
+Spoken unlock, open frunk and open trunk still need **hold to confirm**. A misheard word cannot open the car, even if Frunk or Trunk is set to Single tap on the Tile. Lock, climate, max defrost, the charge port, flash and horn run after recognition, with a check and a short buzz.
 
 Commands go to the **active car**, over Bluetooth when the car is near and over Fleet mode when it is not.
 
@@ -36,15 +36,15 @@ A bare *open* or *apri*, or two commands in one sentence, is rejected. The scree
 
 ## Deep links and shortcuts
 
-These URIs are stable. Automations on a Galaxy Watch or Wear OS (Bixby Routines, Tasker, system shortcuts) can open them. Unlock, frunk and trunk still ask for the hold.
+These URIs are stable. Automations on a Galaxy Watch or Wear OS (Bixby Routines, Tasker, system shortcuts) can open them. Unlock always asks for the hold. Frunk and trunk follow **Settings → Command confirmation**: Hold by default, or Single tap if you chose that.
 
 | URI | What it does |
 |---|---|
 | `wearfortesla://voice` | Start speech recognition |
 | `wearfortesla://command/lock` | Lock |
 | `wearfortesla://command/unlock` | Unlock, after hold to confirm |
-| `wearfortesla://command/frunk` | Open frunk, after hold to confirm |
-| `wearfortesla://command/trunk` | Open trunk, after hold to confirm |
+| `wearfortesla://command/frunk` | Open frunk, after hold to confirm unless Single tap is set |
+| `wearfortesla://command/trunk` | Open trunk, after hold to confirm unless Single tap is set |
 | `wearfortesla://command/climate-on` | Start climate |
 | `wearfortesla://command/climate-off` | Stop climate |
 | `wearfortesla://command/defrost` | Max defrost on |
@@ -59,7 +59,7 @@ Explicit intent actions, for tools that prefer actions over URIs:
 - `dev.giack.teslawear.action.VOICE`
 - `dev.giack.teslawear.action.COMMAND` with string extra `command` set to the path segment (`lock`, `unlock`, `frunk`, …)
 
-The public package is `io.github.giack.wearfortesla`. Static shortcuts for Voice, Lock and Unlock are published with the app.
+The public package is `io.github.giack.wearfortesla`. Static shortcuts for Voice, Lock, Unlock, Frunk and Trunk are published with the app. Unlock always holds. Frunk and Trunk follow the confirmation setting.
 
 Example with `adb`:
 

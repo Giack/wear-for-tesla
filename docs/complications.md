@@ -10,22 +10,22 @@ The battery complication can fill a ring, a short text slot or a long text slot.
 |---|---|---|
 | **Car battery** | The charge as a percentage only, with a ring on faces that offer one | Opens the app |
 | **Connection** | Bluetooth, Online, Sleep or Offline, from the last reading already on the watch | Opens the app |
-| **Car climate** | Cabin temperature when climate is on, otherwise off | Hold to confirm climate |
+| **Car climate** | Cabin temperature when climate is on, otherwise off | Confirm climate (Hold by default) |
 | **Lock status** | Locked or unlocked, with a lock icon | Opens the app |
-| **Lock** | Locked or unlocked | Hold to confirm lock or unlock |
-| **Climate** | On or off | Hold to confirm climate |
-| **Sentry** | On or off | Hold to confirm sentry |
+| **Lock** | Locked or unlocked | Confirm lock; unlock always holds |
+| **Climate** | On or off | Confirm climate (Hold by default) |
+| **Sentry** | On or off | Confirm sentry (Hold by default) |
 | **Closures** | Closed when the frunk, trunk and windows are all closed. Open when any of them is, and the screen reader names which | Opens the app |
-| **Frunk** | Open or closed | Hold to confirm open frunk |
-| **Trunk** | Open or closed | Hold to confirm open or close trunk |
-| **Charge port** | Open or closed | Hold to confirm open or close charge port |
+| **Frunk** | Open or closed | Confirm open frunk (Hold by default) |
+| **Trunk** | Open or closed | Confirm open or close trunk (Hold by default) |
+| **Charge port** | Open or closed | Confirm open or close charge port (Hold by default) |
 | **Charging** | On or off | Hold to confirm start or stop charging |
 
-**Car climate** is the temperature. **Climate** is the on/off shortcut. Lock status and **Lock** show the same words. Lock status only opens the app. **Lock** opens hold to confirm, and that screen names the exact action (lock or unlock) before anything is sent.
+**Car climate** is the temperature. **Climate** is the on/off shortcut. Lock status and **Lock** show the same words. Lock status only opens the app. **Lock** asks for confirmation, and unlock always needs the hold. That screen names the exact action (lock or unlock) before anything is sent.
 
 **Closures** leaves out the doors and the charge port. The watch has no door state, and the port is open whenever the car charges. It shows Closed only when all three are known to be closed. If one of them was never reported, it shows a dash.
 
-The frunk only opens. Its shortcut opens hold to confirm for Open frunk even when the face already says Open.
+The frunk only opens. Its shortcut asks for confirmation for Open frunk even when the face already says Open. Hold is the default.
 
 ![Utility watch face with Sentry, lock status and climate](assets/screens/complications.png)
 
@@ -64,10 +64,10 @@ A dash means the watch is not claiming a state. That is what you see before the 
 
 The battery complication keeps the last charge the watch recorded. That figure does not flip while the car sleeps the way the lock can. The connection complication can still say Sleep.
 
-A command complication still opens hold to confirm when the face shows a dash. The confirmation screen says the state is unknown. Nothing is sent until the ring fills.
+A command complication still asks for confirmation when the face shows a dash. If that command is on Hold, the confirmation screen says the state is unknown and nothing is sent until the ring fills. If it is on Single tap, the tap sends it. Unlock still needs the hold.
 
 ## What a tap does not do
 
-A tap never runs a command by itself. Command complications open the same hold-to-confirm screen as the app and the Tile.
+A tap follows **Settings → Command confirmation**, the same choice as the app and the Tile. Hold to confirm is the default. Unlock always needs that hold.
 
 Showing a complication does not wake the car and does not call the Fleet API. The watch face is redrawn from the snapshot already stored, when the app, the Tile or the background check saves a new one. Waking happens only for a command you have confirmed, or when you tap **Refresh** in the app.
