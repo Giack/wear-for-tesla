@@ -51,6 +51,7 @@ nav:
   - Troubleshooting: troubleshooting.md
   - Privacy: privacy.md
   - NFC Keycard study: adr-0003-nfc-keycard.md
+  - Companion app study: adr/0004-companion-app.md
   - Disclaimer: disclaimer.md
 
 extra_css:
