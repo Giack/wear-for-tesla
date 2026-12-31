@@ -63,6 +63,10 @@ import dev.giack.teslawear.confirm.ConfirmActivity
 import dev.giack.teslawear.core.Armed
 import dev.giack.teslawear.core.NearbyCommands
 import dev.giack.teslawear.core.isNearbySafe
+import dev.giack.teslawear.core.CommandSurface
+import dev.giack.teslawear.core.ConfirmationMode
+import dev.giack.teslawear.core.ConfirmationRouting
+import dev.giack.teslawear.core.ConfirmationSettings
 import dev.giack.teslawear.core.QuickAction
 import dev.giack.teslawear.core.RefreshTrigger
 import dev.giack.teslawear.core.RouteOutcome
@@ -152,6 +156,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun selectKeeper(mode: ClimateKeeperMode) = controller.selectKeeper(mode)
     fun confirmKeeper() = viewModelScope.launch { controller.confirmKeeper(); graph.notifySurfaces() }
     fun refreshNow() = viewModelScope.launch { controller.refreshNow(); graph.notifySurfaces() }
+    val confirmation: ConfirmationSettings get() = graph.confirmation.current()
 
     /** The command armed for when the car is near, if any. */
     val nearbyArmed: StateFlow<Armed?> get() = graph.nearby.store.state
@@ -169,6 +174,7 @@ fun HomeScreen(vm: HomeViewModel, onOpenSetup: () -> Unit, onOpenFindCar: () -> 
         model = vm.model,
         nearbySupported = vm.nearbySupported,
         nearbyArmed = vm.nearbyArmed,
+        confirmation = vm.confirmation,
         onOpenSetup = onOpenSetup,
         onRefresh = { vm.refreshNow() },
         onSend = { vm.send(it) },
@@ -205,6 +211,7 @@ internal fun HomeContent(
     model: CarModel?,
     nearbySupported: Boolean,
     nearbyArmed: StateFlow<Armed?>,
+    confirmation: ConfirmationSettings = ConfirmationSettings.DEFAULT,
     onOpenSetup: () -> Unit,
     onRefresh: () -> Unit,
     onSend: (QuickAction) -> Unit,
@@ -233,6 +240,10 @@ internal fun HomeContent(
     val state = rememberTransformingLazyColumnState()
     val resources = androidx.compose.ui.platform.LocalContext.current.resources
     fun label(a: QuickAction) = commandText(ToggleResolver.resolve(a, s, now).command).resolve(resources)
+    fun hold(a: QuickAction): Boolean {
+        val resolved = ToggleResolver.resolve(a, s, now).command
+        return ConfirmationRouting.forQuickAction(CommandSurface.HOME, a, resolved, confirmation) == ConfirmationMode.HOLD
+    }
 
     ScreenScaffold(scrollState = state) { padding ->
         TransformingLazyColumn(state = state, contentPadding = padding, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -319,9 +330,9 @@ internal fun HomeContent(
                     Image(painterResource(R.drawable.ic_mic), contentDescription = null, modifier = Modifier.size(22.dp))
                 }
             }
-            item { ActionGrid(listOf(QuickAction.LOCK, QuickAction.FRUNK, QuickAction.TRUNK), s, ui.busy, onSend, ::label) }
+            item { ActionGrid(listOf(QuickAction.LOCK, QuickAction.FRUNK, QuickAction.TRUNK), s, ui.busy, onSend, ::label, ::hold) }
             if (nearbySupported) item { NearbySection(nearbyArmed, onCancelNearby, s, now) }
-            item { ClimateSection(s, ui.pendingTemp, ui.busy, onAdjustTemp, onSend) }
+            item { ClimateSection(s, ui.pendingTemp, ui.busy, onAdjustTemp, onSend, hold(QuickAction.CLIMATE)) }
             item {
                 val autoSeason = s.climateSeason()
                 val shownSeason = ui.climateSeasonOverride ?: autoSeason
@@ -378,9 +389,9 @@ internal fun HomeContent(
                     onConfirm = onConfirmKeeper,
                 )
             }
-            item { ActionGrid(listOf(QuickAction.CHARGE_PORT, QuickAction.WINDOWS), s, ui.busy, onSend, ::label) }
-            item { ActionGrid(listOf(QuickAction.LIGHTS, QuickAction.HORN), s, ui.busy, onSend, ::label) }
-            item { ActionGrid(listOf(QuickAction.SENTRY, QuickAction.CHARGING, QuickAction.UNLATCH_DOOR), s, ui.busy, onSend, ::label) }
+            item { ActionGrid(listOf(QuickAction.CHARGE_PORT, QuickAction.WINDOWS), s, ui.busy, onSend, ::label, ::hold) }
+            item { ActionGrid(listOf(QuickAction.LIGHTS, QuickAction.HORN), s, ui.busy, onSend, ::label, ::hold) }
+            item { ActionGrid(listOf(QuickAction.SENTRY, QuickAction.CHARGING, QuickAction.UNLATCH_DOOR), s, ui.busy, onSend, ::label, ::hold) }
             if (!ui.fleetMode) {
                 item {
                     Text(
@@ -425,11 +436,12 @@ internal fun HomeContent(
 @Composable
 private fun ActionGrid(
     actions: List<QuickAction>, s: dev.giack.teslawear.core.Snapshot?, busy: Boolean, onSend: (QuickAction) -> Unit, label: (QuickAction) -> String,
+    hold: (QuickAction) -> Boolean,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
         actions.forEach { a ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                HoldToConfirmButton(iconFor(a, s), label(a), active = actionActive(a, s), size = 52.dp, enabled = !busy) { onSend(a) }
+                CommandActionButton(iconFor(a, s), label(a), active = actionActive(a, s), hold = hold(a), size = 52.dp, enabled = !busy) { onSend(a) }
                 Text(
                     stringResource(actionName(a)), fontSize = 11.sp, color = TeslaColors.Muted, textAlign = TextAlign.Center, maxLines = 1,
                     modifier = Modifier.width(64.dp).padding(top = 3.dp),
@@ -532,7 +544,7 @@ private fun BatteryBar(pct: Int?, limitPct: Int?) {
  * and never wakes the car: holds do that, matching the other climate actions.
  */
 @Composable
-internal fun ClimateSection(s: Snapshot?, pending: Float?, busy: Boolean, onAdjustTemp: (Float) -> Unit, onSend: (QuickAction) -> Unit) {
+internal fun ClimateSection(s: Snapshot?, pending: Float?, busy: Boolean, onAdjustTemp: (Float) -> Unit, onSend: (QuickAction) -> Unit, holdClimate: Boolean = true) {
     val on = s?.climateOn
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -570,10 +582,10 @@ internal fun ClimateSection(s: Snapshot?, pending: Float?, busy: Boolean, onAdju
         }
         // Climate on/off lives here, next to the temperatures it controls.
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 4.dp)) {
-            HoldToConfirmButton(
+            CommandActionButton(
                 iconFor(QuickAction.CLIMATE),
                 stringResource(if (on == true) R.string.command_climate_off else R.string.command_climate_on),
-                active = on == true, size = 52.dp, enabled = !busy,
+                active = on == true, hold = holdClimate, size = 52.dp, enabled = !busy,
             ) { onSend(QuickAction.CLIMATE) }
             Text(stringResource(if (on == true) R.string.climate_turn_off else R.string.climate_turn_on), fontSize = 11.sp, color = TeslaColors.Muted, modifier = Modifier.padding(top = 3.dp))
         }

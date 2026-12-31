@@ -53,6 +53,7 @@
     <string name="command_keeper_camp">Attiva Camp mode</string>
     <string name="command_wake">Sveglia l\'auto</string>
     <string name="hold_to_confirm_description">%1$s, tieni premuto</string>
+    <string name="tap_to_send_description">%1$s, tocca per inviare</string>
 
     <string name="age_now">adesso</string>
     <string name="age_minutes">%1$d min fa</string>
@@ -265,6 +266,13 @@
 
     <string name="setup_title">Impostazioni</string>
     <string name="setup_tile">Comandi del riquadro</string>
+    <string name="setup_confirmation">Conferma dei comandi</string>
+    <string name="confirm_settings_title">Conferma dei comandi</string>
+    <string name="confirm_settings_hint">Tenere premuto è l\'impostazione predefinita. Il tocco singolo è facoltativo e solo per i comandi elencati qui.</string>
+    <string name="confirm_settings_hold">Tieni premuto</string>
+    <string name="confirm_settings_tap">Tocco singolo</string>
+    <string name="confirm_settings_row">%1$s · %2$s</string>
+    <string name="confirm_settings_unlock_note">Sbloccare e la porta del guidatore richiedono sempre di tenere premuto.</string>
     <string name="setup_sign_in">Accedi a Tesla</string>
     <string name="setup_signed_in">✓ Accesso a Tesla</string>
     <string name="setup_pair_cloud_key">Abbina la chiave cloud</string>
@@ -390,4 +398,8 @@
     <string name="shortcut_lock_long">Blocca l\'auto</string>
     <string name="shortcut_unlock_short">Sblocca</string>
     <string name="shortcut_unlock_long">Sblocca l\'auto</string>
+    <string name="shortcut_frunk_short">Frunk</string>
+    <string name="shortcut_frunk_long">Apri il frunk</string>
+    <string name="shortcut_trunk_short">Baule</string>
+    <string name="shortcut_trunk_long">Apri il baule</string>
 </resources>

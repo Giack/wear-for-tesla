@@ -232,6 +232,7 @@ fun SetupScreen(
     onOpenAbout: () -> Unit = {},
     onOpenTile: () -> Unit = {},
     onOpenCars: () -> Unit = {},
+    onOpenConfirmation: () -> Unit = {},
 ) {
     val ui by vm.ui.collectAsState()
     // Opening Setup from Home is no activity resume: re-read usage and state so they match Home.
@@ -244,6 +245,11 @@ fun SetupScreen(
             item {
                 Button(onClick = onOpenTile, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.setup_tile), maxLines = 1)
+                }
+            }
+            item {
+                Button(onClick = onOpenConfirmation, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.setup_confirmation), maxLines = 1)
                 }
             }
             // Fleet mode (credentials pushed from the Mac): Tesla login, Cloud key pairing, budget.

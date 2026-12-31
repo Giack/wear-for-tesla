@@ -14,9 +14,9 @@ A command that needs Fleet mode is marked **Fleet** in the list and on the Tile.
 
 ## What a tap does
 
-A tap on a car command opens the same hold-to-confirm screen as a command from the app. The screen names the exact action and how old the known state is. Nothing is sent until the ring fills. A tap on **Voice** opens speech recognition and does not send a command.
+A tap on a car command follows **Settings → Command confirmation**. Hold to confirm is the default: the screen names the exact action and how old the known state is, and nothing is sent until the ring fills. If that command is set to **Single tap**, the tap sends it, with a buzz and a short result. Unlock still needs the hold, even when Lock is set to Single tap. A tap on **Voice** opens speech recognition and does not send a command. See [Settings and command safety](settings.md).
 
-For **Open frunk**, **Open** or **Close trunk**, **Lock** and **Unlock** (when the car is known locked), the same screen has two holds: **Now**, the filled one, sends the command at once, and **Nearby**, the outlined one with a stopwatch badge, arms it to be sent over Bluetooth the next time the car is in range, within ten minutes. **Unlock** says **Unlocks in Bluetooth range**. See [When nearby](nearby.md).
+When the command still needs a hold, **Open frunk**, **Open** or **Close trunk**, **Lock** and **Unlock** (when the car is known locked) show two holds: **Now**, the filled one, sends the command at once, and **Nearby**, the outlined one with a stopwatch badge, arms it to be sent over Bluetooth the next time the car is in range, within ten minutes. **Unlock** says **Unlocks in Bluetooth range**. Nearby arming always needs that hold. See [When nearby](nearby.md).
 
 Opening or showing the Tile does not wake the car. It reads the state already on the watch, and, when the screen is on and that state is old, it tries a direct Bluetooth read of the car it already knows. A sleeping car stays asleep. Waking happens only for a command you have confirmed, or when you tap **Refresh** in the app.
 
