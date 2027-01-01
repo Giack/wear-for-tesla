@@ -35,7 +35,7 @@ class SecretsImportProvider : ContentProvider() {
             val message = try {
                 val json = ParcelFileDescriptor.AutoCloseInputStream(read).use(ImportPayload::read)
                 context.graph.secretsStore.import(json)
-                context.graph.resetProvisioning()
+                context.graph.onSecretsImported()
                 status = ImportPayload.OK
                 R.string.import_done
             } catch (e: Exception) {

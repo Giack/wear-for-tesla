@@ -131,6 +131,16 @@ class AppGraph(private val context: Context) {
         resetProvisioning()
     }
 
+    /**
+     * After `setup.sh push-watch` stored Fleet credentials: turn Fleet mode on for that VIN and
+     * drop the cached [Provisioned] so Settings shows Sign in / Pair the cloud key on next open.
+     */
+    fun onSecretsImported() {
+        val fleet = secretsStore.fleet() ?: return
+        setup.applyImportedFleet(fleet.vin, hasBleKey = secretsStore.importedBleKey() != null)
+        resetProvisioning()
+    }
+
     @Synchronized
     fun resetProvisioning() { provisioned = null }
 

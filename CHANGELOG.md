@@ -4,6 +4,16 @@ Notes written by hand for changes that need more than a pull request title: what
 
 A section heading is exactly the tag (`## v0.8.0`), so the workflow can find it.
 
+## v0.20.1
+
+### Upgrading
+
+- If `setup.sh push-watch` already succeeded on v0.20.0 or earlier and Settings still has no **Sign in to Tesla**, install this APK and run `push-watch` again.
+
+### Fixed
+
+- **Fleet mode turns on after `push-watch` when Bluetooth mode is already set up.** Importing the Fleet credentials now enables Fleet for that VIN, keeps the existing car and its Bluetooth pairing, and Settings shows **Sign in to Tesla** and **Pair the cloud key**. **Turn off Fleet mode** stays off until the next import.
+
 ## v0.16.0
 
 ### Added
