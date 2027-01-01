@@ -146,6 +146,21 @@ class Setup(private val store: SetupStore) {
         )
     }
 
+    /**
+     * Turns Fleet mode on after a successful `setup.sh push-watch` import. A fresh install still
+     * adopts the imported car. An existing garage keeps its cars, pairing, profiles and names;
+     * [vin] becomes the active car the same way [enableFleet] does. Call this from the import
+     * path only: a later [adoptImportedSecrets] on restart must not turn Fleet back on after
+     * [disableFleet].
+     */
+    fun applyImportedFleet(vin: String, hasBleKey: Boolean) {
+        if (store.load() == null) {
+            adoptImportedSecrets(vin, hasBleKey)
+            return
+        }
+        enableFleet(vin)
+    }
+
     private fun updateActiveBle(status: BleKeyStatus) = update { state ->
         val active = state.active ?: return@update state
         state.copy(cars = state.cars.map { if (it.car.localName == active.car.localName) it.copy(bleKey = status) else it })

@@ -82,6 +82,12 @@ Pair the new watch as if it were the first one ([Bluetooth mode](bluetooth-mode.
 
 Uninstalling the app, clearing its data or resetting the watch deletes the key from the watch, but the car still lists it. Pair again from the watch, which adds a new key, and delete the old one under **Controls → Locks**. If you cannot tell which entry is the old one, delete every watch key you do not recognise and pair once more.
 
+## Fleet mode
+
+### Settings has no "Sign in to Tesla" after `push-watch` succeeded
+
+On v0.20.0 or earlier, `setup.sh push-watch` could store the Fleet credentials (`status=ok`) while Settings still showed only Bluetooth options. Update to v0.20.1 and run `push-watch` again. Then open **Settings**: **Sign in to Tesla** and **Pair the cloud key** should appear.
+
 ## Installation
 
 ### `adb` can't find or keeps losing the watch
