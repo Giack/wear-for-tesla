@@ -1,0 +1,12 @@
+---
+description: "Engram shared memory workflow (wear-for-tesla)"
+alwaysApply: true
+---
+<!-- engram-managed-hook -->
+
+# Engram Shared Memory for project `wear-for-tesla`
+
+- At task start, call `memory_get_brief` (passing active file `paths` and `task_hint` when known). Expand indexed ids with `memory_get`.
+- Save durable architecture decisions and incidents with `memory_upsert_context` or `memory_save_lesson`, attaching `code_refs` (`[{ path, symbol? }]`) so PR drift checks catch stale guidance.
+- Before ending a long session or switching tools, update `handoff/latest` via `memory_upsert_context`.
+- Never store credentials or secrets in memory.
