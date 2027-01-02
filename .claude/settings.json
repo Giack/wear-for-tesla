@@ -1,0 +1,24 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "npx -y @engram-team/cli hook session-start --project 'wear-for-tesla'"
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "npx -y @engram-team/cli hook pre-compact --project 'wear-for-tesla'"
+          }
+        ]
+      }
+    ]
+  }
+}

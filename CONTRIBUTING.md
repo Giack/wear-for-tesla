@@ -28,6 +28,18 @@ cd android
 
 The APK lands in `android/wear/build/outputs/apk/public/release/`. To try it on a watch, see the [install guide](https://giack.github.io/wear-for-tesla/install/).
 
+## Optional Engram hooks
+
+Team shared memory for coding agents is optional. Contributors who do not use Engram can ignore this section: git does not run these hooks unless you opt in, and a missing `ENGRAM_URL` or `ENGRAM_API_KEY` makes the commit hook a silent no-op. The Engram server URL is not stored in this repository.
+
+Cursor reads `.cursor/rules/engram-memory.mdc`. Claude Code reads `.claude/settings.json` (`SessionStart` and `PreCompact`). To enable the versioned git `post-commit` drift check:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+That setting applies to this clone only. Set `ENGRAM_URL` and `ENGRAM_API_KEY` in your environment if you want the hook to talk to the team server. Pull request drift checks use the same names as GitHub Actions secrets.
+
 ## Screenshot tests
 
 Home, the car list, the Tile, winter climate controls, the voice screen, command confirmation settings, and the complications (battery, lock, closures, connection) are rendered on the JVM with [Roborazzi](https://github.com/takahirom/roborazzi) and Robolectric, on a small round screen (192dp) and a large round screen (227dp), in English and Italian. No emulator and no watch. The pictures use made-up car data and the project's own drawings (the vector car, never a Tesla logo or render).

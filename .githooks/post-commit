@@ -1,0 +1,14 @@
+#!/bin/sh
+# Engram post-commit drift check.
+# Enable with: git config core.hooksPath .githooks
+# Never fails a commit. Silently no-ops unless ENGRAM_URL and ENGRAM_API_KEY are set.
+
+if [ -z "${ENGRAM_URL:-}" ] || [ -z "${ENGRAM_API_KEY:-}" ]; then
+  exit 0
+fi
+
+# >>> engram-post-commit >>>
+npx -y @engram-team/cli hook post-commit --project 'wear-for-tesla' || true
+# <<< engram-post-commit <<<
+
+exit 0

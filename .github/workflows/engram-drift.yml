@@ -1,0 +1,42 @@
+# Flags Engram memories whose code_refs match files changed in a pull request.
+# Server URL and API key come only from repository secrets ENGRAM_URL and ENGRAM_API_KEY.
+# Fork pull requests never receive those secrets; the job then skips and succeeds.
+# Does not fail the check when drift is found (the action default). Existing CI, Site,
+# Contributors, Auto release, and Release workflows are unchanged.
+name: Engram Memory Drift
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    env:
+      ENGRAM_URL: ${{ secrets.ENGRAM_URL }}
+      ENGRAM_API_KEY: ${{ secrets.ENGRAM_API_KEY }}
+    steps:
+      - name: Skip when Engram secrets are absent
+        id: gate
+        run: |
+          if [ -z "${ENGRAM_URL}" ] || [ -z "${ENGRAM_API_KEY}" ]; then
+            echo "ENGRAM_URL or ENGRAM_API_KEY is not set; skipping drift check."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.gate.outputs.run == 'true'
+        with:
+          fetch-depth: 0
+
+      - uses: Giack/engram/.github/actions/engram-drift@main
+        if: steps.gate.outputs.run == 'true'
+        with:
+          engram-url: ${{ secrets.ENGRAM_URL }}
+          engram-api-key: ${{ secrets.ENGRAM_API_KEY }}
+          project-slug: wear-for-tesla
